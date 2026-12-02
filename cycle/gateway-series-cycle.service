@@ -1,0 +1,6 @@
+[Unit]
+Description=Next wallpaper from The Gateway Series
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/gateway-series-cycle

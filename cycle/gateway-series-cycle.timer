@@ -1,0 +1,10 @@
+[Unit]
+Description=Cycle The Gateway Series wallpapers every 20 minutes
+
+[Timer]
+OnActiveSec=20min
+OnUnitActiveSec=20min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

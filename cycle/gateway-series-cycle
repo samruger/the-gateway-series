@@ -1,0 +1,12 @@
+#!/bin/bash
+# Step the wallpaper to the next piece of The Gateway Series (run by gateway-series-cycle.timer).
+# usage: gateway-series-cycle [next|prev]
+DIR="$HOME/.config/omarchy/backgrounds/tokyo-night"
+mapfile -t FILES < <(find "$DIR" -maxdepth 1 -type f -name 'gateway-series-[0-9][0-9]-*.jpg' | sort)
+(( ${#FILES[@]} )) || { echo "no series files in $DIR" >&2; exit 1; }
+CUR=$(readlink -f "$HOME/.local/state/omarchy/current/background")
+IDX=-1
+for i in "${!FILES[@]}"; do [[ ${FILES[$i]} == "$CUR" ]] && IDX=$i && break; done
+STEP=1; [[ $1 == prev ]] && STEP=-1
+if (( IDX < 0 )); then NEW=0; else NEW=$(( (IDX + STEP + ${#FILES[@]}) % ${#FILES[@]} )); fi
+omarchy theme bg set "${FILES[$NEW]}"
