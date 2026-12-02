@@ -1344,6 +1344,389 @@ def mosaic():
     return no_white(grain(img, 22, 1, 153), 120)
 
 # =============================================================================
+# 26-42: one piece for every page of the report not yet quoted (cover memo, then pages 2-28)
+# =============================================================================
+def riso_head_inks(img, P, line="teal", mass="pink"):
+    """riso_head with the inks swapped around"""
+    blue = L0()
+    for poly, t in ((FLAT, 150), (FRONT, 105), (SIDE, 70)):
+        blue = ImageChops.lighter(blue, ImageChops.multiply(P.poly(poly, t), fbm(30 + t).point(lambda v: 140 + v * 115 // 255)))
+    img = lay(img, halftone(blue.filter(ImageFilter.GaussianBlur(3)), 9, math.radians(15)), INKS["blue"], -5, 3)
+    img = lay(img, halftone(P.head(40, 1.05).point(lambda v: v * 150 // 255), 8, math.radians(45)), INKS[mass], 4, -2, 200)
+    img = lay(img, P.ink(95, 2.4, 0.6), INKS[line], 0, 0, 240)
+    edge = L0()
+    for poly in (FRONT, SIDE, FLAT):
+        edge = ImageChops.lighter(edge, P.outline(poly, 4))
+    return lay(img, edge, INKS["blue"], -3, 5, 230)
+
+def dashed(d, a, b, n=30, **kw):
+    for i in range(0, n, 2):
+        t0, t1 = i / n, (i + 1) / n
+        d.line([(a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0), (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1)], **kw)
+
+# 26. cover memo, page 1 -------------------------------------------------------
+def tasking():
+    img = riso_paper(261)
+    P = Place(1380, 560, 640)
+    ring = L0(); rd = ImageDraw.Draw(ring)
+    hx, hy = head_center(P)
+    rd.ellipse((hx - 330, hy - 330, hx + 330, hy + 330), outline=255, width=7)
+    rd.ellipse((hx - 300, hy - 300, hx + 300, hy + 300), outline=255, width=2)
+    img = lay(img, ring, INKS["pink"], 3, -2, 170)
+    img = riso_head(img, P)
+    d = ImageDraw.Draw(img)
+    rows = [("SUBJECT:", "Analysis and Assessment of Gateway Process"), ("TO:", "Commander"), ("", "US Army Operational Group"), ("DATE:", "June 1983")]
+    tc = lerp(INKS["teal"], (22, 18, 36), 0.12)
+    for i, (k, v) in enumerate(rows):
+        d.text((122, 520 + i * 34), k, font=mono(19), fill=lerp(INKS["pink"], (22, 18, 36), 0.15))
+        d.text((240, 520 + i * 34), v, font=mono(19), fill=tc)
+    rule = L0(); ImageDraw.Draw(rule).line([(122, 670), (720, 670)], fill=255, width=3)
+    img = lay(img, rule, INKS["blue"], 0, 0, 220)
+    page_quote(img, 120, 110, "MEMO 1", "“You tasked me to provide an assessment of the Gateway Experience in terms of "
+               "its mechanics and ultimate practicality”", "riso", 40)
+    reg_marks(img)
+    riso_footer(img, "COVER MEMORANDUM · PAGE 1")
+    return no_white(grain(img, 26, 1, 263), 120)
+
+# 27. cover memo, page 2 -------------------------------------------------------
+def lastword():
+    img = neon_bg(271)
+    P = Place(700, 560, 600)
+    img = neon_head(img, P, tint_l=(215, 80, 185), tint_r=(80, 200, 225))
+    hx, hy = head_center(P)
+    x, y, r = hx + 420, hy + 40, 16
+    for k in range(14):
+        dot = L0(); ImageDraw.Draw(dot).ellipse((x - r, y - r, x + r, y + r), fill=255)
+        c = lerp((90, 195, 230), (215, 80, 185), k / 13)
+        img = add(img, glow(colorize(dot.point(lambda v, k=k: int(v * (1 - k / 16))), c), ((1, 1.0), (8, 0.5), (24, 0.25))))
+        x += 52 + k * 9; y -= 8 + k * 1.5; r = max(2, r * 0.83)
+    page_quote(img, 120, 110, "MEMO 2", "“This study is certainly not designed to be the last word on the subject”", "neon", 36)
+    neon_label(img, "COVER MEMORANDUM · PAGE 2", 120)
+    return neon_finish(img, 273)
+
+# 28. page 2, Exhibit 1 whole --------------------------------------------------
+def cortex():
+    img = neon_bg(281)
+    for name, cx, cy, h, c in (("ex1_homunculus.png", 1180, 330, 380, (225, 90, 195)),
+                               ("ex1_lateral.png", 860, 790, 320, (170, 140, 235)),
+                               ("ex1_ventricles.png", 1480, 790, 300, (100, 205, 235))):
+        m, _ = fig_ink(name, cx, cy, h, blur=0.5, thr=80)
+        img = neon_fig(img, m, RGB(c))
+    page_quote(img, 120, 110, 2, "“The Cortex and the Homunculus”", "neon", 30)
+    neon_label(img, "EXHIBIT 1 · FIGURES A · B · C", 120)
+    return neon_finish(img, 283)
+
+# 29. page 4, the cathode ray tube ---------------------------------------------
+def crt():
+    img = neon_bg(291)
+    x0, y0, x1, y1 = 950, 230, 1790, 830
+    bez = L0(); bd = ImageDraw.Draw(bez)
+    bd.rounded_rectangle((x0, y0, x1, y1), radius=60, outline=255, width=4)
+    bd.rounded_rectangle((x0 + 40, y0 + 40, x1 - 40, y1 - 40), radius=80, outline=255, width=2)
+    img = add(img, glow(colorize(bez, (150, 120, 220)), ((1, 0.9), (8, 0.4))))
+    scr = L0(); ImageDraw.Draw(scr).rounded_rectangle((x0 + 42, y0 + 42, x1 - 42, y1 - 42), radius=78, fill=255)
+    img = Image.composite(RGB((8, 14, 34)), img, scr.point(lambda v: v * 8 // 10))
+    rnd = random.Random(292)
+    for ch in range(4):
+        cy = y0 + 130 + ch * 115
+        pts = []
+        ph = rnd.uniform(0, 6)
+        for x in range(x0 + 90, x1 - 89, 2):
+            t = (x - x0 - 90) / (x1 - x0 - 180)
+            f = 0.30 - 0.24 * t                 # fast and small, then slow and deep
+            a = 12 + 30 * t
+            ph += f
+            pts.append((x, cy + a * math.sin(ph) + rnd.uniform(-3, 3) * (1 - t)))
+        img, _ = neon_line(img, pts, lerp((90, 195, 230), (215, 80, 185), ch / 3), 2)
+    sl = L0(); sd = ImageDraw.Draw(sl)
+    for y in range(y0 + 42, y1 - 42, 4):
+        sd.line([(x0, y), (x1, y)], fill=60)
+    img = Image.composite(RGB((8, 14, 34)), img, ImageChops.multiply(sl, scr))
+    P = Place(430, 600, 460)
+    img = neon_head(img, P, tint_l=(215, 80, 185), tint_r=(80, 200, 225))
+    page_quote(img, 120, 110, 4, "“Display of the subject's brainwave pattern on a cathode ray tube has proven to be a "
+               "laboratory-validated means by which subjects may quickly learn to place themselves in profoundly relaxed states”", "neon", 40)
+    neon_label(img, "CATHODE RAY TUBE", 160)
+    return neon_finish(img, 293)
+
+# 30. page 5, the beat frequency -----------------------------------------------
+def beat():
+    img = riso_paper(301)
+    P = Place(1340, 400, 470)
+    img = riso_head(img, P)
+    y1, y2, y3 = 720, 800, 900
+    f1, f2 = 2 * math.pi / 46, 2 * math.pi / 51
+    w1 = L0(); w2 = L0(); env = L0(); sm = L0()
+    xs = range(120, W - 119, 2)
+    ImageDraw.Draw(w1).line([(x, y1 + 22 * math.sin(x * f1)) for x in xs], fill=255, width=3)
+    ImageDraw.Draw(w2).line([(x, y2 + 22 * math.sin(x * f2)) for x in xs], fill=255, width=3)
+    ed = ImageDraw.Draw(env)
+    for x in xs:
+        a = 60 * abs(math.cos(x * (f1 - f2) / 2))
+        ed.line([(x, y3 - a), (x, y3 + a)], fill=255, width=2)
+    ImageDraw.Draw(sm).line([(x, y3 + 30 * (math.sin(x * f1) + math.sin(x * f2))) for x in xs], fill=255, width=2)
+    img = lay(img, halftone(env.filter(ImageFilter.GaussianBlur(3)).point(lambda v: v * 150 // 255), 7, math.radians(45)), INKS["pink"], 3, -2, 190)
+    img = lay(img, w1, INKS["blue"], 0, 0, 230)
+    img = lay(img, w2, INKS["teal"], 0, 0, 230)
+    img = lay(img, sm, INKS["teal"], 0, 0, 200)
+    d = ImageDraw.Draw(img)
+    lc = lerp(INKS["teal"], (22, 18, 36), 0.3)
+    d.text((W - 300, y1 - 56), "left ear", font=mono(15), fill=lc)
+    d.text((W - 300, y2 - 56), "right ear", font=mono(15), fill=lc)
+    d.text((W - 300, y3 - 92), "the beat", font=mono(15), fill=lerp(INKS["pink"], (22, 18, 36), 0.2))
+    page_quote(img, 120, 110, 5, "“rather than hearing either of the two audible frequencies, the brain chooses to "
+               "‘hear’ the difference between them, the ‘beat’ frequency”", "riso", 38)
+    reg_marks(img)
+    riso_footer(img, "FREQUENCY FOLLOWING RESPONSE")
+    return no_white(grain(img, 26, 1, 303), 120)
+
+# 31. page 7, oscillating energy grids -----------------------------------------
+def grids():
+    img = riso_paper(311)
+    P = Place(1180, 545, 680)
+    cover = P.head(10, 1.15)
+    for poly in (FRONT, SIDE, FLAT):
+        cover = ImageChops.lighter(cover, P.poly(poly, 150))
+    g = L0(); gd = ImageDraw.Draw(g)
+    for y in range(40, H, 26):
+        gd.line([(x, y + 7 * math.sin(x / 31 + y / 50)) for x in range(0, W, 4)], fill=255, width=2)
+    for x in range(40, W, 26):
+        gd.line([(x + 7 * math.sin(y / 31 + x / 50), y) for y in range(0, H, 4)], fill=255, width=2)
+    inside = ImageChops.multiply(g, cover.filter(ImageFilter.GaussianBlur(20)))
+    outside = g.point(lambda v: v * 22 // 100)
+    img = lay(img, outside, INKS["blue"], 0, 0, 200)
+    img = lay(img, halftone(cover.filter(ImageFilter.GaussianBlur(20)).point(lambda v: v * 60 // 255), 9, math.radians(15)), INKS["blue"], -4, 3)
+    img = lay(img, inside, INKS["pink"], 3, -2, 200)
+    img = lay(img, ImageChops.multiply(P.ink(95, 2.4, 0.6), P.head(30, 1.1)), INKS["teal"], 0, 0, 240)
+    edge = L0()
+    for poly in (FRONT, SIDE, FLAT):
+        edge = ImageChops.lighter(edge, P.outline(poly, 4))
+    img = lay(img, edge, INKS["teal"], -2, 3, 230)
+    page_quote(img, 120, 110, 7, "“Solid matter, in the strict construction of the term, simply does not exist.”", "riso", 30, plate=True)
+    reg_marks(img)
+    riso_footer(img, "CONSCIOUSNESS AND ENERGY · OSCILLATING ENERGY GRIDS")
+    return no_white(grain(img, 26, 1, 313), 120)
+
+# 32. page 10, Exhibit 2 as printed --------------------------------------------
+def plate2():
+    img = riso_paper(321)
+    m, _ = fig_ink("ex2_grid.png", 1010, 610, 520, blur=0.3, thr=110)
+    img = riso_fig(img, m, 55, 110)
+    page_quote(img, 120, 110, 10, "“The Functions of Brain Hemispheres in Consciousness”", "riso", 34)
+    reg_marks(img)
+    riso_footer(img, "EXHIBIT 2 · CONSCIOUSNESS ENERGY GRID")
+    return no_white(grain(img, 26, 1, 323), 120)
+
+# 33. page 11, infinity --------------------------------------------------------
+def infinity():
+    img = neon_bg(331)
+    cx, cy, a = 1150, 560, 560
+    pts = []
+    for i in range(0, 1201):
+        t = i / 1200 * 2 * math.pi
+        s = 1 + math.sin(t) ** 2
+        pts.append((cx + a * math.cos(t) / s, cy + a * 0.9 * math.sin(t) * math.cos(t) / s))
+    for k in range(len(pts) - 1):
+        pass
+    left = [p for p in pts if p[0] <= cx]; right = [p for p in pts if p[0] > cx]
+    img, _ = neon_line(img, pts[:601], (215, 80, 185), 3)
+    img, _ = neon_line(img, pts[600:], (90, 195, 230), 3)
+    img = neon_head(img, place_on_head(cx, cy, 330), tint_l=(215, 80, 185), tint_r=(80, 200, 225))
+    page_quote(img, 120, 110, 11, "“It has no beginning, no end, no location. It is conscious force.”", "neon", 30)
+    neon_label(img, "TIME-SPACE DIMENSION · INFINITY", 120)
+    return neon_finish(img, 333)
+
+# 34. page 12, through the looking glass ---------------------------------------
+def lookingglass():
+    img = riso_paper(341)
+    mx, my, rx, ry = 1240, 540, 290, 410
+    oval = L0(); ImageDraw.Draw(oval).ellipse((mx - rx, my - ry, mx + rx, my + ry), fill=255)
+    img = lay(img, halftone(oval.filter(ImageFilter.GaussianBlur(30)).point(lambda v: v * 70 // 255), 9, math.radians(15)), INKS["blue"], -4, 3)
+    other = riso_head_inks(riso_paper(342), Place(W - (mx + 20), 560, 560), line="pink", mass="teal")
+    other = ImageOps.mirror(other)
+    img = Image.composite(other, img, oval.filter(ImageFilter.GaussianBlur(3)))
+    frame = L0(); fd = ImageDraw.Draw(frame)
+    fd.ellipse((mx - rx, my - ry, mx + rx, my + ry), outline=255, width=12)
+    fd.ellipse((mx - rx - 26, my - ry - 26, mx + rx + 26, my + ry + 26), outline=255, width=3)
+    img = lay(img, frame, INKS["teal"], 0, 0, 230)
+    img = lay(img, frame, INKS["pink"], 5, 3, 80)
+    img = riso_head(img, Place(700, 600, 560))
+    page_quote(img, 120, 110, 12, "“human consciousness passes through the looking glass of time-space after the "
+               "fashion of Alice beginning her journey into wonderland”", "riso", 34, plate=True)
+    reg_marks(img)
+    riso_footer(img, "THROUGH THE LOOKING GLASS")
+    return no_white(grain(img, 26, 1, 343), 120)
+
+# 35. page 13, Exhibit 3 in ink ------------------------------------------------
+def clickedout():
+    img = riso_paper(351)
+    m, _ = fig_ink("ex3_absolute.png", 1190, 600, 600, blur=0.4, thr=110)
+    img = riso_fig(img, m, 90, 160)
+    page_quote(img, 120, 110, 13, "“‘Clicked out’ portion of oscillating energy traversing intermediate dimensions”", "riso", 30)
+    reg_marks(img)
+    riso_footer(img, "EXHIBIT 3 · PLANCK'S DISTANCE 10⁻³³ CM")
+    return no_white(grain(img, 26, 1, 353), 120)
+
+# 36. page 16, the quasar photograph -------------------------------------------
+def quasar():
+    img = riso_paper(361)
+    ph = Image.open(os.path.join(FIGS, "ex4_quasar.png")).convert("L")
+    h = 760; w = int(ph.width * h / ph.height)
+    ph = ph.resize((w, h), Image.LANCZOS)
+    x0, y0 = 1150 - w // 2, 540 - h // 2
+    lum = L0(); lum.paste(ph.filter(ImageFilter.GaussianBlur(6)), (x0, y0))
+    raw = L0(); raw.paste(ImageOps.invert(ph).point(lambda v: 255 if v > 128 else 0), (x0, y0))
+    box = L0(); ImageDraw.Draw(box).rectangle((x0, y0, x0 + w, y0 + h), fill=255)
+    jet = lum.point(lambda v: max(0, min(255, (v - 120) * 2)))
+    img = lay(img, halftone(jet, 11, math.radians(45)), INKS["pink"], 4, -2, 230)
+    img = lay(img, halftone(jet.filter(ImageFilter.GaussianBlur(30)), 9, math.radians(15)), INKS["blue"], -4, 3, 200)
+    img = lay(img, ImageChops.multiply(raw, box).point(lambda v: v * 45 // 100), INKS["teal"], 0, 0, 200)
+    lab = L0(); ld = ImageDraw.Draw(lab)
+    ld.line([(x0 + w - 60, y0 + int(h * 0.64)), (x0 + w + 50, y0 + int(h * 0.64))], fill=255, width=3)
+    img = lay(img, lab, INKS["teal"], 0, 0, 230)
+    ImageDraw.Draw(img).text((x0 + w + 62, y0 + int(h * 0.64) - 12), "Jet of Matter", font=mono(18), fill=lerp(INKS["teal"], (22, 18, 36), 0.1))
+    img = riso_head(img, Place(330, 760, 300))
+    page_quote(img, 120, 110, 16, "“Photograph of Quasar Emitting Jet of Matter”", "riso", 26)
+    reg_marks(img)
+    riso_footer(img, "EXHIBIT 4 · FIGURE A")
+    return no_white(grain(img, 26, 1, 363), 120)
+
+# 37. page 17, Exhibit 5 in ink ------------------------------------------------
+def torus5():
+    img = riso_paper(371)
+    m, _ = fig_ink("ex5_galaxy.png", 1250, 545, 900, blur=0.45, thr=100)
+    img = riso_fig(img, m, 90, 170)
+    img = riso_head(img, Place(400, 720, 340))
+    page_quote(img, 120, 110, 17, "“Relative Position of Our Galaxy in the Universe”", "riso", 28)
+    reg_marks(img)
+    riso_footer(img, "EXHIBIT 5 · TORUS")
+    return no_white(grain(img, 26, 1, 373), 120)
+
+# 38. page 18, the story throughout time ---------------------------------------
+def throughtime():
+    img = neon_bg(381)
+    N = 9
+    heads = []
+    for k in range(N):
+        t = k / (N - 1)
+        x = 380 + t * 1220
+        ang = t * 2.2 * math.pi
+        depth = (math.cos(ang) + 1) / 2
+        heads.append((depth, x, 600 + 150 * math.sin(ang), 160 + 230 * depth, t))
+    spine = [(380 + i / 400 * 1220, 600 + 150 * math.sin(i / 400 * 2.2 * math.pi)) for i in range(401)]
+    img, _ = neon_line(img, spine, (150, 120, 220), 2)
+    for depth, x, y, h, t in sorted(heads):
+        c = lerp((215, 80, 185), (80, 200, 225), t)
+        img = neon_head(img, place_on_head(x, y, h), tint_l=c, tint_r=lerp(c, (150, 120, 220), 0.4), core=0.6 + 0.3 * depth)
+    d = ImageDraw.Draw(img)
+    for lab, x in (("past", 380), ("present", 990), ("future", 1600)):
+        d.text((x - d.textlength(lab, font=mono(15)) / 2, 880), lab, font=mono(15), fill=(120, 135, 195))
+    page_quote(img, 120, 110, 18, "“All of the movements of the energies which comprise the universe leave their mark "
+               "and hence tell their story throughout time.”", "neon", 44)
+    neon_label(img, "THE UNIVERSAL HOLOGRAM", 120)
+    return neon_finish(img, 383)
+
+# 39. page 24, pseudoscopic ----------------------------------------------------
+def pseudoscopic():
+    img = riso_paper(391)
+    img = riso_head(img, Place(560, 620, 520))
+    other = riso_head_inks(riso_paper(392), Place(560, 620, 520), line="pink", mass="teal")
+    other = ImageOps.flip(ImageOps.mirror(other))
+    half = L0(); ImageDraw.Draw(half).rectangle((W // 2 + 60, 0, W, H), fill=255)
+    img = Image.composite(other, img, half.filter(ImageFilter.GaussianBlur(20)))
+    page_quote(img, 760, 110, 24, "“holograms can be viewed pseudoscopically, that is to say inside out or backwards "
+               "just as well as they can be seen in proper perspective”", "riso", 40, plate=True)
+    d = ImageDraw.Draw(img)
+    lc = lerp(INKS["teal"], (22, 18, 36), 0.3)
+    d.text((480, 940), "proper perspective", font=mono(15), fill=lc)
+    d.text((1300, 940), "inside out, backwards", font=mono(15), fill=lerp(INKS["pink"], (22, 18, 36), 0.25))
+    reg_marks(img)
+    riso_footer(img, "PSEUDOSCOPIC")
+    return no_white(grain(img, 26, 1, 393), 120)
+
+# 40. page 26, step by step ----------------------------------------------------
+def steps():
+    img = neon_bg(401)
+    n = 8
+    for i in range(n):
+        x, y = 260 + i * 175, 930 - i * 78
+        poly = [(x, y), (x + 240, y - 18), (x + 330, y + 26), (x + 90, y + 44)]
+        c = lerp((215, 80, 185), (80, 200, 225), i / (n - 1))
+        m = L0(); ImageDraw.Draw(m).polygon(poly, fill=40)
+        img = add(img, colorize(m, c))
+        o = L0(); ImageDraw.Draw(o).line(poly + [poly[0]], fill=255, width=2)
+        img = add(img, glow(colorize(o, c), ((1, 0.9), (6, 0.45), (20, 0.2))))
+    img = neon_head(img, place_on_head(1600, 300, 290), tint_l=(215, 80, 185), tint_r=(80, 200, 225))
+    page_quote(img, 120, 110, 26, "“as the insights begin to come and the blockages begin to dissolve, the way ahead "
+               "becomes increasingly clear”", "neon", 36)
+    neon_label(img, "MOTIVATIONAL ASPECT", 120)
+    return neon_finish(img, 403)
+
+# 41. page 27, the multi-focus approach ----------------------------------------
+def multifocus():
+    img = riso_paper(411)
+    tx, ty = 1150, 600
+    viewers = [((540, 760, 290), "FOCUS 15 · the immediate past", INKS["blue"]),
+               ((1150, 250, 260), "TIME-SPACE · here", INKS["teal"]),
+               ((1690, 760, 290), "FOCUS 21 · the immediate future", INKS["pink"])]
+    for (x, y, h), lab, ink in viewers:
+        ln = L0(); dashed(ImageDraw.Draw(ln), (x, y), (tx, ty), 26, fill=255, width=4)
+        img = lay(img, ln, ink, 0, 0, 220)
+    rings = L0(); rd = ImageDraw.Draw(rings)
+    for r in (18, 46, 74):
+        rd.ellipse((tx - r, ty - r, tx + r, ty + r), outline=255, width=5)
+    img = lay(img, Image.new("L", (W, H), 0).point(lambda v: 0), INKS["teal"])
+    img = Image.composite(riso_paper(411), img, rings.filter(ImageFilter.MaxFilter(1)).point(lambda v: 0))
+    disc = L0(); ImageDraw.Draw(disc).ellipse((tx - 90, ty - 90, tx + 90, ty + 90), fill=255)
+    img = Image.composite(riso_paper(411), img, disc)
+    img = lay(img, rings, INKS["pink"], 0, 0, 230)
+    for (x, y, h), lab, ink in viewers:
+        img = Image.composite(riso_paper(411), img, place_on_head(x, y, h).head(20, 1.35))
+        img = riso_head(img, place_on_head(x, y, h))
+    d = ImageDraw.Draw(img)
+    for (x, y, h), lab, ink in viewers:
+        d.text((x - d.textlength(lab, font=mono(15)) / 2, y + h * 0.62), lab, font=mono(15), fill=lerp(ink, (22, 18, 36), 0.15))
+    page_quote(img, 120, 110, 27, "“one viewing the target object here, in time-space, one viewing it at Focus 15 as it "
+               "slips into the immediate past, and one viewing it at Focus 21 as it slips from the immediate future”", "riso", 36)
+    reg_marks(img)
+    riso_footer(img, "MULTI-FOCUS APPROACH")
+    return no_white(grain(img, 26, 1, 413), 120)
+
+# 42. page 28, the bibliography ------------------------------------------------
+def bibliography():
+    img = riso_paper(421)
+    books = [("BENTOV", "STALKING THE WILD PENDULUM"), ("FERGUSON", "KARL PRIBRAM'S CHANGING REALITY"),
+             ("GLIEDMAN", "EINSTEIN AGAINST THE ODDS"), ("JAGER", "THE LAMP TURN LASER"),
+             ("MONROE", "JOURNEYS OUT OF THE BODY"), ("PURCE", "THE MYSTIC SPIRAL"),
+             ("SANNELLA", "KUNDALINI - PSYCHOSIS OR TRANSCENDENCE"), ("STONE", "ALTERED STATES OF CONSCIOUSNESS"),
+             ("TART", "ALTERED STATES OF CONSCIOUSNESS")]
+    rnd = random.Random(422)
+    x, base = 600, 900
+    inks = ["blue", "pink", "teal"]
+    for i, (au, ti) in enumerate(books):
+        bw, bh = rnd.randint(78, 100), rnd.randint(560, 700)
+        sp = L0(); ImageDraw.Draw(sp).rectangle((x, base - bh, x + bw, base), fill=255)
+        ink = inks[i % 3]
+        img = lay(img, halftone(sp.point(lambda v: v * 150 // 255), 8, math.radians(15 + 30 * (i % 3))), INKS[ink], 0, 0, 220)
+        ol = L0(); ImageDraw.Draw(ol).rectangle((x, base - bh, x + bw, base), outline=255, width=3)
+        img = lay(img, ol, INKS["teal" if ink != "teal" else "blue"], 0, 0, 230)
+        txt = f"{ti}   ·   {au}"
+        f = mono(17)
+        tw = int(ImageDraw.Draw(L0()).textlength(txt, font=f)) + 10
+        tim = Image.new("L", (tw, 26), 0); ImageDraw.Draw(tim).text((4, 2), txt, font=f, fill=255)
+        tim = tim.rotate(90, expand=True)
+        tm = L0(); tm.paste(tim, (x + bw // 2 - 13, base - 30 - tim.height))
+        img = Image.composite(riso_paper(421), img, tm)
+        x += bw + 10
+    shelf = L0(); ImageDraw.Draw(shelf).rectangle((600, base, x + 30, base + 14), fill=255)
+    img = lay(img, shelf, INKS["blue"], 0, 0, 230)
+    img = riso_head(img, Place(x + 190, base - 170, 300))
+    page_quote(img, 120, 110, 28, "“Bentov, Itzhak. Stalking the Wild Pendulum. New York, E. P. Dutton, 1977.”", "riso", 26)
+    reg_marks(img)
+    riso_footer(img, "BIBLIOGRAPHY")
+    return no_white(grain(img, 26, 1, 423), 120)
+
+# =============================================================================
 SERIES = [("01", "HEMISPHERIC SYNC", hemisync), ("02", "RISO", riso), ("03", "FOCUS LEVELS", focus),
           ("04", "HOLOGRAM", hologram), ("05", "ENERGY BALLOON", rebal), ("06", "RESONATE TUNING", tuning),
           ("07", "CLICK-OUT", clickout), ("08", "EARTH RESONANCE", earth), ("09", "PENDULUM", pendulum),
@@ -1351,7 +1734,13 @@ SERIES = [("01", "HEMISPHERIC SYNC", hemisync), ("02", "RISO", riso), ("03", "FO
           ("13", "THE WHEEL", wheel), ("14", "COLOR BREATHING", colorbreath), ("15", "THE PART ENCODES THE WHOLE", mosaic), ("16", "OUR GALAXY", galaxy),
           ("17", "THE HOMUNCULUS", homunculus), ("18", "BRAIN STIMULATION", brainstim), ("19", "ENERGY ENTRAINMENT", entrain),
           ("20", "SELF COGNITION", selfcog), ("21", "PATTERNING", patterning), ("22", "REMOTE VIEWING", remoteview),
-          ("23", "PROBLEM SOLVING", problem), ("24", "REM SLEEP", remsleep), ("25", "STANDING WAVES", standing)]
+          ("23", "PROBLEM SOLVING", problem), ("24", "REM SLEEP", remsleep), ("25", "STANDING WAVES", standing),
+          ("26", "THE TASKING", tasking), ("27", "NOT THE LAST WORD", lastword), ("28", "THE CORTEX AND THE HOMUNCULUS", cortex),
+          ("29", "CATHODE RAY TUBE", crt), ("30", "BEAT FREQUENCY", beat), ("31", "OSCILLATING ENERGY GRIDS", grids),
+          ("32", "CONSCIOUSNESS ENERGY GRID", plate2), ("33", "INFINITY", infinity), ("34", "THROUGH THE LOOKING GLASS", lookingglass),
+          ("35", "CLICKED OUT", clickedout), ("36", "QUASAR", quasar), ("37", "TORUS", torus5),
+          ("38", "THROUGHOUT TIME", throughtime), ("39", "PSEUDOSCOPIC", pseudoscopic), ("40", "STEP BY STEP", steps),
+          ("41", "MULTI-FOCUS", multifocus), ("42", "BIBLIOGRAPHY", bibliography)]
 
 os.makedirs(OUT, exist_ok=True)
 for num, title, fn in SERIES:

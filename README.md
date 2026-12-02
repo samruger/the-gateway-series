@@ -1,9 +1,10 @@
 # The Gateway Series
 
-25 wallpapers (1920×1080) built from the head-in-planes drawing in the 1983 Army report
+42 wallpapers (1920×1080) built from the head-in-planes drawing in the 1983 Army report
 *Analysis and Assessment of Gateway Process* (CIA-RDP96-00788R001700210016-5, declassified 2003).
 Each piece takes one idea from the report, uses the report's own wording for its labels, and carries a
-quote with the printed page number it comes from.
+quote with the printed page number it comes from. Every page of the report has at least one piece,
+from the two-page cover memo to the bibliography.
 
 ![contact sheet](contact-sheet.jpg)
 
@@ -43,6 +44,23 @@ No pure white anywhere; highlights stay in the koi teal / lavender range.
 | 23 | Problem Solving | riso | the sudden, holistic answer | 20 |
 | 24 | REM Sleep | neon | REM sleep and the out-of-body state | 23 |
 | 25 | Standing Waves | riso | Exhibit 1, Figure B | 1 |
+| 26 | The Tasking | riso | the cover memo | memo 1 |
+| 27 | Not the Last Word | neon | the cover memo | memo 2 |
+| 28 | The Cortex and the Homunculus | neon | Exhibit 1, all three figures | 2 |
+| 29 | Cathode Ray Tube | neon | brainwaves on a CRT | 4 |
+| 30 | Beat Frequency | riso | the frequency following response | 5 |
+| 31 | Oscillating Energy Grids | riso | "solid matter … simply does not exist" | 7 |
+| 32 | Consciousness Energy Grid | riso | Exhibit 2, the whole plate | 10 |
+| 33 | Infinity | neon | the time-space dimension | 11 |
+| 34 | Through the Looking Glass | riso | consciousness passing through time-space | 12 |
+| 35 | Clicked Out | riso | Exhibit 3 in ink | 13 |
+| 36 | Quasar | riso | Exhibit 4, Figure A, the quasar photograph | 16 |
+| 37 | Torus | riso | Exhibit 5 in ink | 17 |
+| 38 | Throughout Time | neon | the universal hologram: past, present, future | 18 |
+| 39 | Pseudoscopic | riso | holograms seen inside out | 24 |
+| 40 | Step by Step | neon | the motivational aspect | 26 |
+| 41 | Multi-Focus | riso | three viewers, one target | 27 |
+| 42 | Bibliography | riso | the report's nine sources | 28 |
 
 The finished images are in [`wallpapers/`](wallpapers).
 
@@ -52,7 +70,7 @@ Needs Python 3 with Pillow and the JetBrainsMono Nerd Font (path set by `FONT` a
 
 ```sh
 ./make_figures.sh CIA-RDP96-00788R001700210016-5.pdf      # cuts the report's figures into ./figures
-python3 the_gateway_series.py HEAD.jpg out/               # all 25
+python3 the_gateway_series.py HEAD.jpg out/               # all 42
 python3 the_gateway_series.py HEAD.jpg out/ 10 15 25      # just some
 ```
 
