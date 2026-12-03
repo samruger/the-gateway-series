@@ -10,12 +10,14 @@ A piece's number IS its page: 06 quotes page 6, M1 and M2 the two cover-memo pag
 more than one piece they are lettered (06A, 06B, 06C). Sorted by number, the series reads in page order.
 
 usage:
-    python3 the_gateway_series.py HEAD.jpg OUTDIR            render all 42
-    python3 the_gateway_series.py HEAD.jpg OUTDIR 06b M1    render only pieces 06B and M1
+    ./make_figures.sh                                  once: cuts ./figures out of the report PDF
+    python3 the_gateway_series.py OUTDIR               render all 42
+    python3 the_gateway_series.py OUTDIR 06b M1        render only pieces 06B and M1
 
-    HEAD.jpg   a 1500 px scan of the Exhibit 2 drawing (the coordinates below are fitted to it)
-    figures/   the report's other exhibits, cut out by make_figures.sh; needed by pieces
-               01, 02, 03, 06B, 08B, 10, 13, 14C, 15, 16, 17 and 25
+    figures/head.png   the Exhibit 2 head-in-planes drawing on a 1000x1500 canvas (the coordinates
+                       below are measured in it); every piece uses it
+    figures/ex*.png    the report's other exhibits; needed by pieces
+                       01, 02, 03, 06B, 08B, 10, 13, 14C, 15, 16, 17 and 25
 
 How the pictures are made
 -------------------------
@@ -52,12 +54,14 @@ Layout of this file
 import sys, os, math, random
 from PIL import Image, ImageDraw, ImageFilter, ImageChops, ImageOps, ImageFont
 
-# command line: the head scan, the output folder, and optionally which piece numbers to render
-SRC, OUT = sys.argv[1], sys.argv[2]
-WHICH = [w.upper() for w in sys.argv[3:]]
+# command line: the output folder, and optionally which piece numbers to render
+OUT = sys.argv[1]
+WHICH = [w.upper() for w in sys.argv[2:]]
+FIGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures")   # made by make_figures.sh
+SRC = os.path.join(FIGS, "head.png")          # the head-in-planes drawing
 W, H = 1920, 1080                             # screen size of every wallpaper
 
-# --- where things are in the source scan (pixel coordinates in HEAD.jpg) ---
+# --- where things are in the head drawing (pixel coordinates in figures/head.png) ---
 CX0, CY0, CX1, CY1 = 30, 60, 985, 792         # the box that holds the drawing; everything else is cropped off
 # the three planes, each as its four corners:
 FRONT = [(165, 178), (785, 127), (790, 590), (165, 682)]    # the upright plane facing us
@@ -147,7 +151,6 @@ def vgradient(top, bottom):
 
 # the source drawing, loaded once: cropped to the art and inverted so the lines are white (a mask)
 INK_SRC = Image.open(SRC).convert("L")
-ImageDraw.Draw(INK_SRC).rectangle((680, 592, 910, 632), fill=255)     # drop "CIA DECLASSIFIED"
 INK_SRC = ImageOps.invert(INK_SRC.crop((CX0, CY0, CX1, CY1)))          # white ink on black
 
 class Place:
@@ -827,8 +830,6 @@ def pendulum():
 # =============================================================================
 # figures traced from the report itself (scans in ./figures)
 # =============================================================================
-FIGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures")
-
 def fig_ink(name, cx, cy, h, erase=(), blur=0.6, thr=40):
     """Load one of the report's figures (from ./figures) as a mask with white lines,
     `h` px tall and centred at (cx, cy).

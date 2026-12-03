@@ -69,17 +69,27 @@ The finished images are in [`wallpapers/`](wallpapers).
 
 ## Rendering
 
-Needs Python 3 with Pillow and the JetBrainsMono Nerd Font (path set by `FONT` at the top of the script).
+Everything needed is in this repo: the report itself
+([`Analysis and Assessment of Gateway Process.pdf`](Analysis%20and%20Assessment%20of%20Gateway%20Process.pdf),
+a complete 30-page copy including page 25), the figures cut from it, and the script. It needs Python 3 with
+Pillow and the JetBrainsMono Nerd Font (path set by `FONT` at the top of the script).
 
 ```sh
-./make_figures.sh CIA-RDP96-00788R001700210016-5.pdf      # cuts the report's figures into ./figures
-python3 the_gateway_series.py HEAD.jpg out/               # all 42
-python3 the_gateway_series.py HEAD.jpg out/ 06b 25 m1     # just some
+python3 the_gateway_series.py out/                # all 42
+python3 the_gateway_series.py out/ 06b 25 m1      # just some
 ```
 
-`HEAD.jpg` is a 1500 px scan of the Exhibit 2 head-in-planes drawing; the crop and plane coordinates at the
-top of the script (`CX0…`, `FRONT`, `SIDE`, `FLAT`, `HEAD`) are fitted to that scan. `make_figures.sh` expects
-the 29-page reading-room copy of the report and is only needed for the pieces that trace its exhibits.
+The pictures are drawn by the script. The only images it reads are in [`figures/`](figures): `head.png`, the
+Exhibit 2 head-in-planes drawing that every piece is built on, and the other exhibits that twelve pieces trace.
+`make_figures.sh` re-cuts them all from the PDF (needs poppler's `pdfimages` and ImageMagick):
+
+```sh
+./make_figures.sh                                 # writes ./figures
+```
+
+The plane corners at the top of the script (`CX0…`, `FRONT`, `SIDE`, `FLAT`, `HEAD`) are measured in
+`head.png`'s 1000×1500 frame. Film grain is random, so a re-render matches the published images in everything
+but the exact grain.
 
 ## Cycling them as a wallpaper (Omarchy / Hyprland)
 
@@ -93,12 +103,13 @@ the 29-page reading-room copy of the report and is only needed for the pieces th
 
 ## Sources
 
-- The report: *Analysis and Assessment of Gateway Process*, Lt. Col. Wayne M. McDonnell, US Army, June 1983.
-  Most online copies skip page 25; the quote on piece 25 comes from a complete copy.
+- The report: *Analysis and Assessment of Gateway Process*, Lt. Col. Wayne M. McDonnell, US Army, June 1983,
+  declassified 2003. The copy here is a complete 400 dpi scan; most online copies skip page 25.
 - Exhibits 1, 3, 4 and 5 in the report are reproduced from Itzhak Bentov, *Stalking the Wild Pendulum*
   (Exhibit 1 Figure A after Penfield and Rasmussen; Exhibit 4 Figure C after Jill Purce, *The Mystic Spiral*).
-  They belong to their authors and aren't included here; `make_figures.sh` cuts them from the report.
+  They appear here as the report printed them, in the PDF and in the cuts in `figures/`.
 
 ## License
 
-The code is MIT (see `LICENSE`).
+The code is MIT (see `LICENSE`). The report is a US government work; the figures it reproduces from other
+books remain their authors'.
