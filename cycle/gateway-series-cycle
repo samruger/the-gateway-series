@@ -5,13 +5,18 @@
 # usage: gateway-series-cycle          next piece
 #        gateway-series-cycle prev     previous piece
 #
-# It looks for gateway-series-NN-*.jpg in Omarchy's backgrounds folder, finds the one currently
+# It looks for gateway-series-*.jpg in Omarchy's backgrounds folder, finds the one currently
 # on screen, and sets the one after it (wrapping around from the last back to the first).
+# The order is the report's page order: the cover memo (m1, m2), then pages 01-28; a page with
+# more than one piece goes a, b, c (06a, 06b, 06c).
 
 DIR="$HOME/.config/omarchy/backgrounds/tokyo-night"
 
-# every series file, in number order
-mapfile -t FILES < <(find "$DIR" -maxdepth 1 -type f -name 'gateway-series-[0-9][0-9]-*.jpg' | sort)
+# every series file, in page order: the memo pages first, then the numbered pages
+mapfile -t FILES < <(
+    find "$DIR" -maxdepth 1 -type f -name 'gateway-series-m[0-9]-*.jpg' | LC_ALL=C sort
+    find "$DIR" -maxdepth 1 -type f -name 'gateway-series-[0-9][0-9]*-*.jpg' | LC_ALL=C sort
+)
 (( ${#FILES[@]} )) || { echo "no series files in $DIR" >&2; exit 1; }
 
 # the wallpaper on screen now (Omarchy keeps a symlink to it)

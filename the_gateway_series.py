@@ -6,13 +6,16 @@ THE GATEWAY SERIES
 "Analysis and Assessment of Gateway Process". Every page of the report has at least one piece, and
 each piece carries a quote from its page with the page number.
 
+A piece's number IS its page: 06 quotes page 6, M1 and M2 the two cover-memo pages. Where one page has
+more than one piece they are lettered (06A, 06B, 06C). Sorted by number, the series reads in page order.
+
 usage:
     python3 the_gateway_series.py HEAD.jpg OUTDIR            render all 42
-    python3 the_gateway_series.py HEAD.jpg OUTDIR 05 17      render only pieces 05 and 17
+    python3 the_gateway_series.py HEAD.jpg OUTDIR 06b M1    render only pieces 06B and M1
 
     HEAD.jpg   a 1500 px scan of the Exhibit 2 drawing (the coordinates below are fitted to it)
     figures/   the report's other exhibits, cut out by make_figures.sh; needed by pieces
-               10-12, 16-18, 25, 28, 32 and 35-37
+               01, 02, 03, 06B, 08B, 10, 13, 14C, 15, 16, 17 and 25
 
 How the pictures are made
 -------------------------
@@ -26,7 +29,7 @@ A piece builds its masks, turns each into colour (colorize / lay / glow) and ADD
 dark background, the way light adds up on a screen. It finishes with film grain and no_white(),
 which keeps highlights from going pure white (the series stays in teal / lavender).
 
-Two styles alternate:
+Two styles:
 
   RISO  imitates a risograph print: dark paper, three inks (blue, pink, teal) printed as halftone
         dots on grids rotated to different angles, each ink slightly off register.
@@ -38,9 +41,12 @@ Layout of this file
 -------------------
   settings and small image helpers
   Place: puts the source drawing anywhere on screen at any size
-  pieces 01-09, with the halftone and shared riso / neon helpers defined along the way
-  figure helpers + pieces 10-16 (the ones that trace the report's exhibits start here)
-  more shared helpers + pieces 17-25, 15 (rebuilt as a mosaic) and 26-42
+  The pieces are defined in the order they were made, not in page order (each one's header gives
+  its number). SERIES at the bottom lists them in page order.
+  the first nine pieces, with the halftone and shared riso / neon helpers defined along the way
+  figure helpers + the pieces that trace the report's exhibits
+  more shared helpers + the Exhibit 1 pieces and others, 08C (the mosaic), then the cover memo and
+  the remaining pages 2-28
   SERIES: the list of all pieces, and the loop that renders, labels and saves them
 """
 import sys, os, math, random
@@ -48,7 +54,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageChops, ImageOps, ImageFont
 
 # command line: the head scan, the output folder, and optionally which piece numbers to render
 SRC, OUT = sys.argv[1], sys.argv[2]
-WHICH = sys.argv[3:]
+WHICH = [w.upper() for w in sys.argv[3:]]
 W, H = 1920, 1080                             # screen size of every wallpaper
 
 # --- where things are in the source scan (pixel coordinates in HEAD.jpg) ---
@@ -192,10 +198,10 @@ def save(img, name):
     print("wrote", path)
 
 # =============================================================================
-# 01. HEMISPHERIC SYNC - two tones, one from each side, beating where they meet
+# 23A. HEMISPHERIC SYNC - two tones, one from each side, beating where they meet
 # =============================================================================
 def hemisync():
-    """01 HEMISPHERIC SYNC (neon, quote page 23).
+    """23A HEMISPHERIC SYNC (neon, quote page 23).
     A tone comes in from each side (magenta from the left, cyan from the right) at slightly different
     wavelengths; inside the head they become one beating wave. The head's left half glows magenta, its
     right half cyan, with Exhibit 2's own labels along the bottom.
@@ -277,7 +283,7 @@ def hemisync():
     return no_white(img)
 
 # =============================================================================
-# 02. RISO - three misregistered inks, halftone, echoes of the head
+# 20A. RISO - three misregistered inks, halftone, echoes of the head
 # =============================================================================
 def halftone(intensity, cell, angle, maxr=None, seed=0):
     """Turn a grey mask into halftone dots, the way a printer does.
@@ -303,7 +309,7 @@ def halftone(intensity, cell, angle, maxr=None, seed=0):
     return out
 
 def riso():
-    """02 RISO (quote page 20).
+    """20A RISO (quote page 20).
     The first riso piece: the head-in-planes printed in three inks, with fading halftone echoes of the head
     to its left. Its own INKS and lay() are the originals the shared riso helpers below were copied from.
     """
@@ -386,7 +392,7 @@ def riso_footer(img, text):
     d.text((270, H - 86), text, font=ImageFont.truetype(FONT, 18), fill=(120, 110, 150))
 
 def riso_head(img, P, ghost=True, planes=True):
-    """The head-in-planes as riso layers (the treatment from 02):
+    """The head-in-planes as riso layers (the treatment from 20A):
     blue halftone planes, a pink halftone mass behind the head, the line drawing in teal with a faint
     pink ghost (`ghost`), and the plane edges in blue. Each ink sits a little off register.
     """
@@ -414,7 +420,7 @@ def neon_bg(seed=3):
     return add(img, colorize(fbm(seed).point(lambda v: v * 28 // 255), (60, 30, 120)))
 
 def neon_head(img, P, tint_l=(80, 200, 225), tint_r=None, plane_cols=((SIDE, PINK), (FRONT, CYAN), (FLAT, BLUE)), core=0.92):
-    """The head-in-planes in neon (the treatment from 01).
+    """The head-in-planes in neon (the treatment from 23A).
     Darkens a patch behind the head (`core` = how dark), adds faint coloured planes with glowing edges,
     then the line drawing with a glow: tinted `tint_l`, or `tint_l` on the left half and `tint_r` on the
     right half when `tint_r` is given.
@@ -452,10 +458,10 @@ def bez3(p0, p1, p2, p3, n=80):
     return out
 
 # =============================================================================
-# 03. FOCUS LEVELS - riso rings, one per level
+# 22A. FOCUS LEVELS - riso rings, one per level
 # =============================================================================
 def focus():
-    """03 FOCUS LEVELS (riso, quote page 22).
+    """22A FOCUS LEVELS (riso, quote page 22).
     Concentric halftone rings around the head, one per Focus level (10, 12, 15, 21). A leader line runs
     from each ring out to its number and the report's description of that level.
     """
@@ -498,10 +504,10 @@ def focus():
     return no_white(grain(img, 26, 1, 17), 120)
 
 # =============================================================================
-# 04. HOLOGRAM - two coherent sources, the head appears in their interference
+# 08A. HOLOGRAM - two coherent sources, the head appears in their interference
 # =============================================================================
 def hologram():
-    """04 HOLOGRAM (neon, quote page 8).
+    """08A HOLOGRAM (neon, quote page 8).
     Two point sources, 'reference' at the left and 'object' at the right, send out rings of waves. Where the
     rings cross they make an interference pattern, which is strongest inside the planes, as if the head
     were being reconstructed out of it.
@@ -538,10 +544,10 @@ def hologram():
     return neon_finish(img, 33)
 
 # =============================================================================
-# 05. ENERGY BALLOON - the energy balloon around the head
+# 19A. ENERGY BALLOON - the energy balloon around the head
 # =============================================================================
 def rebal():
-    """05 ENERGY BALLOON (neon, quote page 19). (Named rebal after the piece's first title.)
+    """19A ENERGY BALLOON (neon, quote page 19). (Named rebal after the piece's first title.)
     Egg-shaped shells around the head, and streams of energy coming out of the crown and falling down
     around them in all directions to the feet, as the report describes.
     """
@@ -588,7 +594,7 @@ def rebal():
     return neon_finish(img, 53)
 
 # =============================================================================
-# 06. RESONATE TUNING - a Chladni plate humming under the head
+# 19B. RESONATE TUNING - a Chladni plate humming under the head
 # =============================================================================
 def chladni(size, n, m, width=0.07):
     """A Chladni figure: where sand gathers on a square plate vibrating in mode (n, m).
@@ -607,7 +613,7 @@ def chladni(size, n, m, width=0.07):
     return g
 
 def tuning():
-    """06 RESONATE TUNING (riso, quote page 19).
+    """19B RESONATE TUNING (riso, quote page 19).
     The hum: a wave runs in from the left into a vibrating square plate. The plate's sand pattern (two
     Chladni modes, pink under teal) lies under the head, which floats over its centre.
     """
@@ -647,10 +653,10 @@ def tuning():
     return no_white(grain(img, 26, 1, 69), 120)
 
 # =============================================================================
-# 07. CLICK-OUT - the head comes apart into dots and drifts off
+# 14A. CLICK-OUT - the head comes apart into dots and drifts off
 # =============================================================================
 def clickout():
-    """07 CLICK-OUT (riso, quote page 14).
+    """14A CLICK-OUT (riso, quote page 14).
     The head printed normally on the left and coming apart into its halftone dots on the right: the
     further right a part is, the further its dots have drifted away.
     """
@@ -695,10 +701,10 @@ def clickout():
     return no_white(grain(img, 26, 1, 79), 120)
 
 # =============================================================================
-# 08. EARTH RESONANCE - a standing wave between the ground and the ionosphere
+# 06A. EARTH RESONANCE - a standing wave between the ground and the ionosphere
 # =============================================================================
 def earth():
-    """08 EARTH RESONANCE (neon, quote page 6).
+    """06A EARTH RESONANCE (neon, quote page 6).
     The curve of the planet at the bottom, the dashed ionosphere above it, and a standing wave in the cavity
     between them with its nodes marked. The head floats above it all.
     """
@@ -760,10 +766,10 @@ def earth():
     return neon_finish(img, 85)
 
 # =============================================================================
-# 09. PENDULUM - the head as the bob of a swinging pendulum
+# 14B. PENDULUM - the head as the bob of a swinging pendulum
 # =============================================================================
 def pendulum():
-    """09 PENDULUM (riso, quote page 14).
+    """14B PENDULUM (riso, quote page 14).
     The head as the bob of a pendulum hung from above the screen: fading ghosts of it at earlier points of
     its swing, a dotted path and an angle scale under the pivot.
     """
@@ -869,10 +875,10 @@ def page_quote(img, x, y, page, text, style="riso", width=40, plate=False):
         d.text((x + 2, y + 92 + i * 26), ln, font=mono(17), fill=txt)
 
 # =============================================================================
-# 10. COSMIC EGG - Exhibit 4, Figure B, printed in three inks
+# 08B. COSMIC EGG - Exhibit 4, Figure B, printed in three inks
 # =============================================================================
 def cosmicegg():
-    """10 COSMIC EGG (riso, quote page 8).
+    """08B COSMIC EGG (riso, quote page 8).
     Exhibit 4 Figure B, the report's hand-drawn cosmic egg, printed in three inks: a soft pink mass,
     blue halftone that follows the drawing's density, teal lines. A small head at the top left is linked to
     the egg's shell by a dashed line.
@@ -905,10 +911,10 @@ def cosmicegg():
     return no_white(grain(img, 26, 1, 103), 120)
 
 # =============================================================================
-# 11. THE ABSOLUTE IN INFINITY - Exhibit 3, the "click out" diagram, in neon
+# 14C. THE ABSOLUTE IN INFINITY - Exhibit 3, the "click out" diagram, in neon
 # =============================================================================
 def absolute():
-    """11 THE ABSOLUTE IN INFINITY (neon, quote page 14).
+    """14C THE ABSOLUTE IN INFINITY (neon, quote page 14).
     Exhibit 3 as glowing lines: the 'clicked out' bands at top and bottom in magenta, the time-space band
     in cyan, the titles in lavender. A small head on the left.
     """
@@ -936,10 +942,10 @@ def absolute():
     return neon_finish(img, 113)
 
 # =============================================================================
-# 12. PAGE 25 - the torus, and the page that went missing
+# 25. PAGE 25 - the torus, and the page that went missing
 # =============================================================================
 def page25():
-    """12 PAGE 25 (riso).
+    """25 PAGE 25 (riso).
     Exhibit 4 Figure C, the torus, printed big, with the quote from page 25, the page missing from most
     copies of the report.
     """
@@ -964,10 +970,10 @@ def page25():
     return no_white(grain(img, 26, 1, 123), 120)
 
 # =============================================================================
-# 13. THE WHEEL - Focus 15, time as a huge wheel with spokes into the past
+# 22B. THE WHEEL - Focus 15, time as a huge wheel with spokes into the past
 # =============================================================================
 def wheel():
-    """13 THE WHEEL (riso, quote page 22).
+    """22B THE WHEEL (riso, quote page 22).
     Focus 15's 'huge wheel' of time: a halftone rim with twelve spokes. Each spoke ends in an earlier copy
     of the head, fading the further back it goes; the present head sits at the hub.
     """
@@ -1005,10 +1011,10 @@ def wheel():
     return no_white(grain(img, 26, 1, 133), 120)
 
 # =============================================================================
-# 14. COLOR BREATHING - Focus 12, vivid colours breathed around the head
+# 21A. COLOR BREATHING - Focus 12, vivid colours breathed around the head
 # =============================================================================
 def colorbreath():
-    """14 COLOR BREATHING (neon, quote page 21).
+    """21A COLOR BREATHING (neon, quote page 21).
     Soft bands of colour breathing out around the head, and a breath curve from inhale to exhale along
     the bottom.
     """
@@ -1038,10 +1044,10 @@ def colorbreath():
     return neon_finish(img, 143)
 
 # =============================================================================
-# 16. OUR GALAXY - Exhibit 5, relative position of our galaxy in the universe
+# 15. OUR GALAXY - Exhibit 5, relative position of our galaxy in the universe
 # =============================================================================
 def galaxy():
-    """16 OUR GALAXY (neon, quote page 15).
+    """15 OUR GALAXY (neon, quote page 15).
     Exhibit 5 as glowing lines, magenta at the top fading to cyan, a glowing dot where our galaxy sits,
     and a head on the left.
     """
@@ -1066,7 +1072,7 @@ def galaxy():
     return neon_finish(img, 163)
 
 # =============================================================================
-# shared helpers for 17-42
+# shared helpers for the pieces below
 # =============================================================================
 def head_center(P):
     """Where the centre of the head lands on screen for Place P."""
@@ -1109,10 +1115,10 @@ def neon_line(img, pts, col, width=2, g=((1, 0.8), (7, 0.45), (22, 0.2))):
     return add(img, glow(colorize(m, col), g)), m
 
 # =============================================================================
-# 17. THE HOMUNCULUS - Exhibit 1, Figure A
+# 03. THE HOMUNCULUS - Exhibit 1, Figure A
 # =============================================================================
 def homunculus():
-    """17 THE HOMUNCULUS (riso, quote page 3).
+    """03 THE HOMUNCULUS (riso, quote page 3).
     Exhibit 1 Figure A, the homunculus, printed big in three inks, with a small head at the lower left.
     """
     img = riso_paper(171)
@@ -1126,10 +1132,10 @@ def homunculus():
     return no_white(grain(img, 26, 1, 173), 120)
 
 # =============================================================================
-# 18. BRAIN STIMULATION - Exhibit 1, Figure C, rocked by the heartbeat
+# 06B. BRAIN STIMULATION - Exhibit 1, Figure C, rocked by the heartbeat
 # =============================================================================
 def brainstim():
-    """18 BRAIN STIMULATION (neon, quote page 6).
+    """06B BRAIN STIMULATION (neon, quote page 6).
     Exhibit 1 Figure C (the brain and its ventricles) in cyan, with a faint magenta copy a few pixels
     higher for the brain's tiny up-and-down movement, over a heartbeat trace.
     """
@@ -1158,10 +1164,10 @@ def brainstim():
     return neon_finish(img, 183)
 
 # =============================================================================
-# 19. ENERGY ENTRAINMENT - the body as a coherent oscillator in the earth's field
+# 06C. ENERGY ENTRAINMENT - the body as a coherent oscillator in the earth's field
 # =============================================================================
 def entrain():
-    """19 ENERGY ENTRAINMENT (riso, quote page 6).
+    """06C ENERGY ENTRAINMENT (riso, quote page 6).
     Field lines like a magnet's loop out around the head; every other band is printed in blue halftone,
     and everything fades towards the edges of the screen.
     """
@@ -1200,10 +1206,10 @@ def entrain():
     return no_white(grain(img, 26, 1, 193), 120)
 
 # =============================================================================
-# 20. SELF COGNITION - knowing that you know: the head inside the head inside the head
+# 09. SELF COGNITION - knowing that you know: the head inside the head inside the head
 # =============================================================================
 def selfcog():
-    """20 SELF COGNITION (neon, quote page 9).
+    """09 SELF COGNITION (neon, quote page 9).
     Knowing that you know: a big head with smaller heads nested inside it, each centred on the one
     around it.
     """
@@ -1223,10 +1229,10 @@ def selfcog():
     return neon_finish(img, 203)
 
 # =============================================================================
-# 21. PATTERNING - a thought-hologram projected out into the universe
+# 20B. PATTERNING - a thought-hologram projected out into the universe
 # =============================================================================
 def patterning():
-    """21 PATTERNING (riso, quote page 20).
+    """20B PATTERNING (riso, quote page 20).
     The head projects a cone of halftone out to a round 'thought hologram' (interference rings) that holds
     a small copy of the head.
     """
@@ -1262,10 +1268,10 @@ def patterning():
     return no_white(grain(img, 26, 1, 213), 120)
 
 # =============================================================================
-# 22. REMOTE VIEWING - the energy bar turned into a whirling vortex
+# 21B. REMOTE VIEWING - the energy bar turned into a whirling vortex
 # =============================================================================
 def remoteview():
-    """22 REMOTE VIEWING (neon, quote page 21).
+    """21B REMOTE VIEWING (neon, quote page 21).
     The 'bar of energy' glows in front of the head, and a dashed line runs from it into a whirling spiral
     vortex on the right.
     """
@@ -1300,10 +1306,10 @@ def remoteview():
     return neon_finish(img, 223)
 
 # =============================================================================
-# 23. PROBLEM SOLVING - the sudden, holistic answer
+# 20C. PROBLEM SOLVING - the sudden, holistic answer
 # =============================================================================
 def problem():
-    """23 PROBLEM SOLVING (riso, quote page 20).
+    """20C PROBLEM SOLVING (riso, quote page 20).
     The sudden answer: a sunburst of alternating blue and pink rays bursting out from behind the head.
     """
     img = riso_paper(231)
@@ -1332,10 +1338,10 @@ def problem():
     return no_white(grain(img, 26, 1, 233), 120)
 
 # =============================================================================
-# 24. REM SLEEP - rapid eye movement, and the self that slips out
+# 23B. REM SLEEP - rapid eye movement, and the self that slips out
 # =============================================================================
 def remsleep():
-    """24 REM SLEEP (neon, quote page 23).
+    """23B REM SLEEP (neon, quote page 23).
     The sleeper's face drifting up out of the head in two fading copies, with a rapid-eye-movement trace
     on the right.
     """
@@ -1364,10 +1370,10 @@ def remsleep():
     return neon_finish(img, 243)
 
 # =============================================================================
-# 25. STANDING WAVES - energy drawn up the spine into the ventricles (Exhibit 1, Fig B)
+# 01. STANDING WAVES - energy drawn up the spine into the ventricles (Exhibit 1, Fig B)
 # =============================================================================
 def standing():
-    """25 STANDING WAVES (riso, quote page 1).
+    """01 STANDING WAVES (riso, quote page 1).
     Exhibit 1 Figure B (side view of the brain), with a column of energy rising up the spine into it,
     pinched into the lobes of a standing wave.
     """
@@ -1396,10 +1402,10 @@ def standing():
     return no_white(grain(img, 26, 1, 253), 120)
 
 # =============================================================================
-# 15. THE PART ENCODES THE WHOLE - the head as a mosaic of itself
+# 08C. THE PART ENCODES THE WHOLE - the head as a mosaic of itself
 # =============================================================================
 def mosaic():
-    """15 THE PART ENCODES THE WHOLE (riso, quote page 8).
+    """08C THE PART ENCODES THE WHOLE (riso, quote page 8).
     The big head-in-planes built only out of smaller copies of itself.
     A quadtree picks the tiles: start with big tiles and split any tile that sits on detail (strong contrast
     in the big drawing) or on the outline, down to about 14 px. Each tile is a tiny head-in-planes whose
@@ -1475,7 +1481,7 @@ def mosaic():
     return no_white(grain(img, 22, 1, 153), 120)
 
 # =============================================================================
-# 26-42: one piece for every page of the report not yet quoted (cover memo, then pages 2-28)
+# the rest: one piece for every page of the report not yet quoted (cover memo, then pages 2-28)
 # =============================================================================
 def riso_head_inks(img, P, line="teal", mass="pink"):
     """riso_head with the inks moved around: `line` colours the drawing, `mass` the patch behind the head."""
@@ -1496,9 +1502,9 @@ def dashed(d, a, b, n=30, **kw):
         t0, t1 = i / n, (i + 1) / n
         d.line([(a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0), (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1)], **kw)
 
-# 26. cover memo, page 1 -------------------------------------------------------
+# M1. cover memo, page 1 -------------------------------------------------------
 def tasking():
-    """26 THE TASKING (riso, cover memo page 1).
+    """M1 THE TASKING (riso, cover memo page 1).
     The memo's subject, recipient and date typed out on the left; the head inside a seal-like ring on the
     right.
     """
@@ -1524,9 +1530,9 @@ def tasking():
     riso_footer(img, "COVER MEMORANDUM · PAGE 1")
     return no_white(grain(img, 26, 1, 263), 120)
 
-# 27. cover memo, page 2 -------------------------------------------------------
+# M2. cover memo, page 2 -------------------------------------------------------
 def lastword():
-    """27 NOT THE LAST WORD (neon, cover memo page 2).
+    """M2 NOT THE LAST WORD (neon, cover memo page 2).
     A trail of dots shrinking and fading away from the head: the study isn't the last word.
     """
     img = neon_bg(271)
@@ -1543,9 +1549,9 @@ def lastword():
     neon_label(img, "COVER MEMORANDUM · PAGE 2", 120)
     return neon_finish(img, 273)
 
-# 28. page 2, Exhibit 1 whole --------------------------------------------------
+# 02. page 2, Exhibit 1 whole --------------------------------------------------
 def cortex():
-    """28 THE CORTEX AND THE HOMUNCULUS (neon, page 2).
+    """02 THE CORTEX AND THE HOMUNCULUS (neon, page 2).
     All three Exhibit 1 drawings together, each in its own colour.
     """
     img = neon_bg(281)
@@ -1558,9 +1564,9 @@ def cortex():
     neon_label(img, "EXHIBIT 1 · FIGURES A · B · C", 120)
     return neon_finish(img, 283)
 
-# 29. page 4, the cathode ray tube ---------------------------------------------
+# 04. page 4, the cathode ray tube ---------------------------------------------
 def crt():
-    """29 CATHODE RAY TUBE (neon, page 4).
+    """04 CATHODE RAY TUBE (neon, page 4).
     An old monitor showing four brainwave traces that slow down and deepen from left to right (the subject
     relaxing), with scanlines over the screen and the head looking on.
     """
@@ -1595,9 +1601,9 @@ def crt():
     neon_label(img, "CATHODE RAY TUBE", 160)
     return neon_finish(img, 293)
 
-# 30. page 5, the beat frequency -----------------------------------------------
+# 05. page 5, the beat frequency -----------------------------------------------
 def beat():
-    """30 BEAT FREQUENCY (riso, page 5).
+    """05 BEAT FREQUENCY (riso, page 5).
     A left-ear wave and a right-ear wave of slightly different frequencies, their sum, and the pink 'beat'
     envelope the brain hears.
     """
@@ -1630,9 +1636,9 @@ def beat():
     riso_footer(img, "FREQUENCY FOLLOWING RESPONSE")
     return no_white(grain(img, 26, 1, 303), 120)
 
-# 31. page 7, oscillating energy grids -----------------------------------------
+# 07. page 7, oscillating energy grids -----------------------------------------
 def grids():
-    """31 OSCILLATING ENERGY GRIDS (riso, page 7).
+    """07 OSCILLATING ENERGY GRIDS (riso, page 7).
     A wavy grid over the whole screen, printed strongly where the head and planes are, so the head is made
     of oscillating grid lines.
     """
@@ -1661,9 +1667,9 @@ def grids():
     riso_footer(img, "CONSCIOUSNESS AND ENERGY · OSCILLATING ENERGY GRIDS")
     return no_white(grain(img, 26, 1, 313), 120)
 
-# 32. page 10, Exhibit 2 as printed --------------------------------------------
+# 10. page 10, Exhibit 2 as printed --------------------------------------------
 def plate2():
-    """32 CONSCIOUSNESS ENERGY GRID (riso, page 10).
+    """10 CONSCIOUSNESS ENERGY GRID (riso, page 10).
     Exhibit 2 printed whole, labels and all: the plate the head drawing itself comes from.
     """
     img = riso_paper(321)
@@ -1674,9 +1680,9 @@ def plate2():
     riso_footer(img, "EXHIBIT 2 · CONSCIOUSNESS ENERGY GRID")
     return no_white(grain(img, 26, 1, 323), 120)
 
-# 33. page 11, infinity --------------------------------------------------------
+# 11. page 11, infinity --------------------------------------------------------
 def infinity():
-    """33 INFINITY (neon, page 11).
+    """11 INFINITY (neon, page 11).
     A large infinity loop, magenta on one half and cyan on the other, crossing at the head.
     """
     img = neon_bg(331)
@@ -1693,9 +1699,9 @@ def infinity():
     neon_label(img, "TIME-SPACE DIMENSION · INFINITY", 120)
     return neon_finish(img, 333)
 
-# 34. page 12, through the looking glass ---------------------------------------
+# 12. page 12, through the looking glass ---------------------------------------
 def lookingglass():
-    """34 THROUGH THE LOOKING GLASS (riso, page 12).
+    """12 THROUGH THE LOOKING GLASS (riso, page 12).
     The head in front of an oval mirror. Inside the mirror is its reflection, mirrored and with its inks
     swapped.
     """
@@ -1718,10 +1724,10 @@ def lookingglass():
     riso_footer(img, "THROUGH THE LOOKING GLASS")
     return no_white(grain(img, 26, 1, 343), 120)
 
-# 35. page 13, Exhibit 3 in ink ------------------------------------------------
+# 13. page 13, Exhibit 3 in ink ------------------------------------------------
 def clickedout():
-    """35 CLICKED OUT (riso, page 13).
-    Exhibit 3 printed in three inks (piece 11 is its neon version).
+    """13 CLICKED OUT (riso, page 13).
+    Exhibit 3 printed in three inks (piece 14C is its neon version).
     """
     img = riso_paper(351)
     m, _ = fig_ink("ex3_absolute.png", 1190, 600, 600, blur=0.4, thr=110)
@@ -1731,9 +1737,9 @@ def clickedout():
     riso_footer(img, "EXHIBIT 3 · PLANCK'S DISTANCE 10⁻³³ CM")
     return no_white(grain(img, 26, 1, 353), 120)
 
-# 36. page 16, the quasar photograph -------------------------------------------
+# 16. page 16, the quasar photograph -------------------------------------------
 def quasar():
-    """36 QUASAR (riso, page 16).
+    """16 QUASAR (riso, page 16).
     Exhibit 4 Figure A, the report's photograph of a quasar, printed as big halftone dots: pink for the
     bright core, blue for its wider glow, the scan's own grain faintly in teal.
     """
@@ -1759,10 +1765,10 @@ def quasar():
     riso_footer(img, "EXHIBIT 4 · FIGURE A")
     return no_white(grain(img, 26, 1, 363), 120)
 
-# 37. page 17, Exhibit 5 in ink ------------------------------------------------
+# 17. page 17, Exhibit 5 in ink ------------------------------------------------
 def torus5():
-    """37 TORUS (riso, page 17).
-    Exhibit 5 printed in three inks (piece 16 is its neon version).
+    """17 TORUS (riso, page 17).
+    Exhibit 5 printed in three inks (piece 15 is its neon version).
     """
     img = riso_paper(371)
     m, _ = fig_ink("ex5_galaxy.png", 1250, 545, 900, blur=0.45, thr=100)
@@ -1773,9 +1779,9 @@ def torus5():
     riso_footer(img, "EXHIBIT 5 · TORUS")
     return no_white(grain(img, 26, 1, 373), 120)
 
-# 38. page 18, the story throughout time ---------------------------------------
+# 18. page 18, the story throughout time ---------------------------------------
 def throughtime():
-    """38 THROUGHOUT TIME (neon, page 18).
+    """18 THROUGHOUT TIME (neon, page 18).
     Nine heads along a spiral from the past (left, magenta) to the future (right, cyan). Nearer heads are
     bigger, and they are drawn back to front so the near ones cover the far ones.
     """
@@ -1801,9 +1807,9 @@ def throughtime():
     neon_label(img, "THE UNIVERSAL HOLOGRAM", 120)
     return neon_finish(img, 383)
 
-# 39. page 24, pseudoscopic ----------------------------------------------------
+# 24. page 24, pseudoscopic ----------------------------------------------------
 def pseudoscopic():
-    """39 PSEUDOSCOPIC (riso, page 24).
+    """24 PSEUDOSCOPIC (riso, page 24).
     On the left the head as normal; on the right the same head mirrored, upside down and with its inks
     swapped: 'inside out or backwards'.
     """
@@ -1823,9 +1829,9 @@ def pseudoscopic():
     riso_footer(img, "PSEUDOSCOPIC")
     return no_white(grain(img, 26, 1, 393), 120)
 
-# 40. page 26, step by step ----------------------------------------------------
+# 26. page 26, step by step ----------------------------------------------------
 def steps():
-    """40 STEP BY STEP (neon, page 26).
+    """26 STEP BY STEP (neon, page 26).
     Glowing steps rising from the bottom left up to the head at the top right, magenta turning to cyan.
     """
     img = neon_bg(401)
@@ -1844,9 +1850,9 @@ def steps():
     neon_label(img, "MOTIVATIONAL ASPECT", 120)
     return neon_finish(img, 403)
 
-# 41. page 27, the multi-focus approach ----------------------------------------
+# 27. page 27, the multi-focus approach ----------------------------------------
 def multifocus():
-    """41 MULTI-FOCUS (riso, page 27).
+    """27 MULTI-FOCUS (riso, page 27).
     Three heads (the past, the present and the future) with dashed lines converging on one target.
     """
     img = riso_paper(411)
@@ -1875,9 +1881,9 @@ def multifocus():
     riso_footer(img, "MULTI-FOCUS APPROACH")
     return no_white(grain(img, 26, 1, 413), 120)
 
-# 42. page 28, the bibliography ------------------------------------------------
+# 28. page 28, the bibliography ------------------------------------------------
 def bibliography():
-    """42 BIBLIOGRAPHY (riso, page 28).
+    """28 BIBLIOGRAPHY (riso, page 28).
     The report's nine sources as book spines on a shelf, titles running up the spines, and the head as a
     bookend.
     """
@@ -1914,21 +1920,25 @@ def bibliography():
     return no_white(grain(img, 26, 1, 423), 120)
 
 # =============================================================================
-# every piece: (number, title, the function that draws it). The title is used in the label and file name.
-SERIES = [("01", "HEMISPHERIC SYNC", hemisync), ("02", "RISO", riso), ("03", "FOCUS LEVELS", focus),
-          ("04", "HOLOGRAM", hologram), ("05", "ENERGY BALLOON", rebal), ("06", "RESONATE TUNING", tuning),
-          ("07", "CLICK-OUT", clickout), ("08", "EARTH RESONANCE", earth), ("09", "PENDULUM", pendulum),
-          ("10", "COSMIC EGG", cosmicegg), ("11", "THE ABSOLUTE IN INFINITY", absolute), ("12", "PAGE 25", page25),
-          ("13", "THE WHEEL", wheel), ("14", "COLOR BREATHING", colorbreath), ("15", "THE PART ENCODES THE WHOLE", mosaic), ("16", "OUR GALAXY", galaxy),
-          ("17", "THE HOMUNCULUS", homunculus), ("18", "BRAIN STIMULATION", brainstim), ("19", "ENERGY ENTRAINMENT", entrain),
-          ("20", "SELF COGNITION", selfcog), ("21", "PATTERNING", patterning), ("22", "REMOTE VIEWING", remoteview),
-          ("23", "PROBLEM SOLVING", problem), ("24", "REM SLEEP", remsleep), ("25", "STANDING WAVES", standing),
-          ("26", "THE TASKING", tasking), ("27", "NOT THE LAST WORD", lastword), ("28", "THE CORTEX AND THE HOMUNCULUS", cortex),
-          ("29", "CATHODE RAY TUBE", crt), ("30", "BEAT FREQUENCY", beat), ("31", "OSCILLATING ENERGY GRIDS", grids),
-          ("32", "CONSCIOUSNESS ENERGY GRID", plate2), ("33", "INFINITY", infinity), ("34", "THROUGH THE LOOKING GLASS", lookingglass),
-          ("35", "CLICKED OUT", clickedout), ("36", "QUASAR", quasar), ("37", "TORUS", torus5),
-          ("38", "THROUGHOUT TIME", throughtime), ("39", "PSEUDOSCOPIC", pseudoscopic), ("40", "STEP BY STEP", steps),
-          ("41", "MULTI-FOCUS", multifocus), ("42", "BIBLIOGRAPHY", bibliography)]
+# every piece, in page order: (number, title, the function that draws it). The number is the page
+# its quote comes from (M1, M2: the cover memo), lettered when a page has more than one piece.
+# The title is used in the label and file name.
+SERIES = [("M1", "THE TASKING", tasking), ("M2", "NOT THE LAST WORD", lastword), ("01", "STANDING WAVES", standing),
+          ("02", "THE CORTEX AND THE HOMUNCULUS", cortex), ("03", "THE HOMUNCULUS", homunculus),
+          ("04", "CATHODE RAY TUBE", crt), ("05", "BEAT FREQUENCY", beat), ("06A", "EARTH RESONANCE", earth),
+          ("06B", "BRAIN STIMULATION", brainstim), ("06C", "ENERGY ENTRAINMENT", entrain),
+          ("07", "OSCILLATING ENERGY GRIDS", grids), ("08A", "HOLOGRAM", hologram), ("08B", "COSMIC EGG", cosmicegg),
+          ("08C", "THE PART ENCODES THE WHOLE", mosaic), ("09", "SELF COGNITION", selfcog),
+          ("10", "CONSCIOUSNESS ENERGY GRID", plate2), ("11", "INFINITY", infinity),
+          ("12", "THROUGH THE LOOKING GLASS", lookingglass), ("13", "CLICKED OUT", clickedout),
+          ("14A", "CLICK-OUT", clickout), ("14B", "PENDULUM", pendulum), ("14C", "THE ABSOLUTE IN INFINITY", absolute),
+          ("15", "OUR GALAXY", galaxy), ("16", "QUASAR", quasar), ("17", "TORUS", torus5),
+          ("18", "THROUGHOUT TIME", throughtime), ("19A", "ENERGY BALLOON", rebal), ("19B", "RESONATE TUNING", tuning),
+          ("20A", "RISO", riso), ("20B", "PATTERNING", patterning), ("20C", "PROBLEM SOLVING", problem),
+          ("21A", "COLOR BREATHING", colorbreath), ("21B", "REMOTE VIEWING", remoteview),
+          ("22A", "FOCUS LEVELS", focus), ("22B", "THE WHEEL", wheel), ("23A", "HEMISPHERIC SYNC", hemisync),
+          ("23B", "REM SLEEP", remsleep), ("24", "PSEUDOSCOPIC", pseudoscopic), ("25", "PAGE 25", page25),
+          ("26", "STEP BY STEP", steps), ("27", "MULTI-FOCUS", multifocus), ("28", "BIBLIOGRAPHY", bibliography)]
 
 # =============================================================================
 # render: run each piece's function, add the series label at the top left, save it
@@ -1938,11 +1948,11 @@ for num, title, fn in SERIES:
     if WHICH and num not in WHICH:              # only the numbers given on the command line, if any
         continue
     img = fn()
-    # "THE GATEWAY SERIES   07 / 42   CLICK-OUT" on a small dark plate
-    lbl = f"THE GATEWAY SERIES   {num} / {len(SERIES):02d}   {title}"
+    # "THE GATEWAY SERIES   14A   CLICK-OUT" on a small dark plate
+    lbl = f"THE GATEWAY SERIES   {num}   {title}"
     d = ImageDraw.Draw(img)
     x0, y0, x1, y1 = d.textbbox((120, 62), lbl, font=mono(16))
     d.rounded_rectangle((x0 - 10, y0 - 7, x1 + 10, y1 + 7), radius=4, fill=(14, 12, 28))
     d.text((120, 62), lbl, font=mono(16), fill=(110, 100, 150))
-    slug = title.lower().replace(" ", "-")      # e.g. gateway-series-07-click-out.jpg
-    save(img, f"gateway-series-{num}-{slug}")
+    slug = title.lower().replace(" ", "-")      # e.g. gateway-series-14a-click-out.jpg
+    save(img, f"gateway-series-{num.lower()}-{slug}")
