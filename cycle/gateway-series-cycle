@@ -1,12 +1,28 @@
 #!/bin/bash
-# Step the wallpaper to the next piece of The Gateway Series (run by gateway-series-cycle.timer).
-# usage: gateway-series-cycle [next|prev]
+# Step the desktop wallpaper to the next (or previous) piece of The Gateway Series.
+# Run every 20 minutes by gateway-series-cycle.timer, and by the Super+Alt+W keys.
+#
+# usage: gateway-series-cycle          next piece
+#        gateway-series-cycle prev     previous piece
+#
+# It looks for gateway-series-NN-*.jpg in Omarchy's backgrounds folder, finds the one currently
+# on screen, and sets the one after it (wrapping around from the last back to the first).
+
 DIR="$HOME/.config/omarchy/backgrounds/tokyo-night"
+
+# every series file, in number order
 mapfile -t FILES < <(find "$DIR" -maxdepth 1 -type f -name 'gateway-series-[0-9][0-9]-*.jpg' | sort)
 (( ${#FILES[@]} )) || { echo "no series files in $DIR" >&2; exit 1; }
+
+# the wallpaper on screen now (Omarchy keeps a symlink to it)
 CUR=$(readlink -f "$HOME/.local/state/omarchy/current/background")
+
+# where the current one sits in the list (-1 if it isn't a series piece)
 IDX=-1
 for i in "${!FILES[@]}"; do [[ ${FILES[$i]} == "$CUR" ]] && IDX=$i && break; done
+
+# one step forward, or back with "prev"; start at the first piece if none is showing
 STEP=1; [[ $1 == prev ]] && STEP=-1
 if (( IDX < 0 )); then NEW=0; else NEW=$(( (IDX + STEP + ${#FILES[@]}) % ${#FILES[@]} )); fi
+
 omarchy theme bg set "${FILES[$NEW]}"

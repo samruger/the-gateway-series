@@ -1,37 +1,94 @@
 #!/usr/bin/env python3
-"""THE GATEWAY SERIES - wallpapers built from the Gateway Process head-in-planes drawing.
-usage: the_gateway_series.py GATEWAY.jpg OUTDIR [01 02 ... 09]"""
+"""
+THE GATEWAY SERIES
+
+42 wallpapers (1920x1080) built from the head-in-planes drawing (Exhibit 2) in the 1983 Army report
+"Analysis and Assessment of Gateway Process". Every page of the report has at least one piece, and
+each piece carries a quote from its page with the page number.
+
+usage:
+    python3 the_gateway_series.py HEAD.jpg OUTDIR            render all 42
+    python3 the_gateway_series.py HEAD.jpg OUTDIR 05 17      render only pieces 05 and 17
+
+    HEAD.jpg   a 1500 px scan of the Exhibit 2 drawing (the coordinates below are fitted to it)
+    figures/   the report's other exhibits, cut out by make_figures.sh; needed by pieces
+               10-12, 16-18, 25, 28, 32 and 35-37
+
+How the pictures are made
+-------------------------
+Everything is drawn with Pillow on 1920x1080 canvases, using two kinds of image:
+
+  * "L" images (one grey channel, 0-255) used as MASKS: white means "draw here", black "don't",
+    grey "a bit". Rings, waves, the head's line drawing... are all built as masks first.
+  * "RGB" images: the picture itself.
+
+A piece builds its masks, turns each into colour (colorize / lay / glow) and ADDS the layers onto a
+dark background, the way light adds up on a screen. It finishes with film grain and no_white(),
+which keeps highlights from going pure white (the series stays in teal / lavender).
+
+Two styles alternate:
+
+  RISO  imitates a risograph print: dark paper, three inks (blue, pink, teal) printed as halftone
+        dots on grids rotated to different angles, each ink slightly off register.
+        Helpers: riso_paper, halftone, lay, riso_head, riso_fig, reg_marks, riso_footer.
+  NEON  a dark sky with glowing line work, the head's left half magenta and right half cyan.
+        Helpers: neon_bg, glow, neon_head, neon_fig, neon_line, neon_label, neon_finish.
+
+Layout of this file
+-------------------
+  settings and small image helpers
+  Place: puts the source drawing anywhere on screen at any size
+  pieces 01-09, with the halftone and shared riso / neon helpers defined along the way
+  figure helpers + pieces 10-16 (the ones that trace the report's exhibits start here)
+  more shared helpers + pieces 17-25, 15 (rebuilt as a mosaic) and 26-42
+  SERIES: the list of all pieces, and the loop that renders, labels and saves them
+"""
 import sys, os, math, random
 from PIL import Image, ImageDraw, ImageFilter, ImageChops, ImageOps, ImageFont
 
+# command line: the head scan, the output folder, and optionally which piece numbers to render
 SRC, OUT = sys.argv[1], sys.argv[2]
 WHICH = sys.argv[3:]
-W, H = 1920, 1080
-CX0, CY0, CX1, CY1 = 30, 60, 985, 792
-FRONT = [(165, 178), (785, 127), (790, 590), (165, 682)]
-SIDE = [(262, 82), (668, 222), (668, 778), (262, 500)]
-FLAT = [(48, 295), (612, 243), (963, 455), (300, 580)]
-HEAD = (288, 212, 612, 592)
+W, H = 1920, 1080                             # screen size of every wallpaper
+
+# --- where things are in the source scan (pixel coordinates in HEAD.jpg) ---
+CX0, CY0, CX1, CY1 = 30, 60, 985, 792         # the box that holds the drawing; everything else is cropped off
+# the three planes, each as its four corners:
+FRONT = [(165, 178), (785, 127), (790, 590), (165, 682)]    # the upright plane facing us
+SIDE = [(262, 82), (668, 222), (668, 778), (262, 500)]      # the upright plane running back through the head
+FLAT = [(48, 295), (612, 243), (963, 455), (300, 580)]      # the horizontal plane through the head
+HEAD = (288, 212, 612, 592)                   # box around the head itself (x0, y0, x1, y1)
 MID_X = 465                                   # front/side plane intersection (the head's midline)
-# palette: the wallpaper's koi, palms and grid
+
+# palette: the colours of the original synthwave wallpaper (koi, palms and grid)
 TEAL, CYAN, LAV = (51, 147, 163), (70, 185, 212), (150, 105, 200)
 PINK, BLUE, NAVY = (196, 44, 168), (44, 70, 196), (6, 8, 30)
-FONT = "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf"
+FONT = "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf"   # every label uses this font
 
-add = ImageChops.add
-L0 = lambda: Image.new("L", (W, H), 0)
-RGB = lambda c=(0, 0, 0): Image.new("RGB", (W, H), c)
+# shorthands used everywhere
+add = ImageChops.add                                     # add two images, like two lights on one spot
+L0 = lambda: Image.new("L", (W, H), 0)                   # a blank (all black) full-screen mask
+RGB = lambda c=(0, 0, 0): Image.new("RGB", (W, H), c)    # a full-screen image of one colour
+
+# =============================================================================
+# small image helpers
+# =============================================================================
 
 def colorize(mask, rgb):
+    """Paint `rgb` wherever `mask` is white (grey = partly); black everywhere else."""
     return Image.composite(RGB(rgb), RGB(), mask)
 
 def glow(layer, radii):
+    """Bloom: blur `layer` at several sizes and add the blurs up.
+    `radii` is ((blur radius, strength), ...), e.g. ((2, 0.8), (9, 0.5)) = a tight bright glow plus a wide soft one.
+    """
     acc = RGB()
     for r, g in radii:
         acc = add(acc, layer.filter(ImageFilter.GaussianBlur(r)).point(lambda v, g=g: int(v * g)))
     return acc
 
 def grain(img, amt=22, scale=2, seed=1):
+    """Film grain: add and subtract smoothed random noise. A bigger `scale` makes coarser grain."""
     random.seed(seed)
     n = Image.effect_noise((W // scale, H // scale), amt).resize((W, H), Image.BILINEAR)
     pos = Image.merge("RGB", [n.point(lambda v: max(0, v - 128) // 3)] * 3)
@@ -39,22 +96,30 @@ def grain(img, amt=22, scale=2, seed=1):
     return ImageChops.subtract(add(img, pos), neg)
 
 def fringe(img, d=3):
+    """Colour fringing: shift red left and blue right by `d` px, like a cheap lens or a worn tape."""
     r, g, b = img.split()
     return Image.merge("RGB", (ImageChops.offset(r, -d, 0), g, ImageChops.offset(b, d, 0)))
 
 def vignette(img, strength=150):
+    """Darken the edges and corners; `strength` (0-255) is how dark they get."""
     v = L0()
     ImageDraw.Draw(v).ellipse((-W * 0.15, -H * 0.25, W * 1.15, H * 1.25), fill=255)
     v = v.filter(ImageFilter.GaussianBlur(220)).point(lambda x: 255 - strength + x * strength // 255)
     return ImageChops.multiply(img, Image.merge("RGB", [v] * 3))
 
 def no_white(img, knee=110, tint=(120, 185, 205)):
+    """Keep highlights from going pure white: wherever all three channels are above `knee`
+    (close to white), tint the pixel with `tint` instead. Every piece ends with this.
+    """
     r, g, b = img.split()
     mn = ImageChops.darker(r, ImageChops.darker(g, b))
     m = mn.point(lambda v: 0 if v < knee else min(255, int((v - knee) * 2.5)))
     return Image.composite(ImageChops.multiply(img, RGB(tint)), img, m)
 
 def fbm(seed, scales=((160, 0.5), (60, 0.3), (18, 0.2)), contrast=2):
+    """Cloudy noise: random noise at several scales blended together (fractal Brownian motion).
+    Used for haze, paper texture and uneven ink. `scales` is ((cell size, blend weight), ...).
+    """
     random.seed(seed)
     acc = None
     for f, w in scales:
@@ -63,57 +128,78 @@ def fbm(seed, scales=((160, 0.5), (60, 0.3), (18, 0.2)), contrast=2):
     return ImageOps.autocontrast(acc, cutoff=contrast)
 
 def lerp(c0, c1, t):
+    """Blend two colours: t=0 gives c0, t=1 gives c1, 0.5 halfway between."""
     return tuple(int(a + (b - a) * t) for a, b in zip(c0, c1))
 
 def vgradient(top, bottom):
+    """A full-screen vertical gradient from the `top` colour to the `bottom` colour."""
     g = RGB()
     d = ImageDraw.Draw(g)
     for y in range(H):
         d.line([(0, y), (W, y)], fill=lerp(top, bottom, y / (H - 1)))
     return g
 
+# the source drawing, loaded once: cropped to the art and inverted so the lines are white (a mask)
 INK_SRC = Image.open(SRC).convert("L")
 ImageDraw.Draw(INK_SRC).rectangle((680, 592, 910, 632), fill=255)     # drop "CIA DECLASSIFIED"
 INK_SRC = ImageOps.invert(INK_SRC.crop((CX0, CY0, CX1, CY1)))          # white ink on black
 
 class Place:
-    """drawing coords -> screen, for the art centred at (cx, cy) with height h"""
+    """Where to put the source drawing on screen.
+
+    Place(cx, cy, h) puts the centre of the drawing at screen point (cx, cy), scaled to h px tall.
+    Its methods return full-screen masks (or screen points) for that placement, so the same
+    head-in-planes can be drawn at any size, anywhere, as many times as a piece needs.
+    """
     def __init__(self, cx, cy, h):
         self.s = h / (CY1 - CY0)
         self.w, self.h = int((CX1 - CX0) * self.s), int(h)
         self.ox, self.oy = int(cx - self.w / 2), int(cy - self.h / 2)
     def pt(self, x, y):
+        # a point in source-scan pixels -> the same point on screen
         return (self.ox + (x - CX0) * self.s, self.oy + (y - CY0) * self.s)
     def pts(self, ps):
+        # a list of points, converted the same way
         return [self.pt(*p) for p in ps]
     def ink(self, thr=105, gain=2.2, blur=0.45):
+        # the line drawing as a mask. thr: how much faint grey to drop (higher = thinner lines);
+        # gain: how quickly lines reach full white; blur: softens them after scaling
         i = INK_SRC.point(lambda v: 0 if v < 70 else min(255, int((v - 70) * 1.6)))
         i = i.resize((self.w, self.h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(blur))
         i = i.point(lambda v: 0 if v < thr else min(255, int((v - thr) * gain)))
         c = L0(); c.paste(i, (self.ox, self.oy))
         return c
     def head(self, blur=10, grow=1.0):
+        # a soft oval over the head; grow > 1 makes it bigger. Used for dark patches and pink masses
         x0, y0 = self.pt(*HEAD[:2]); x1, y1 = self.pt(*HEAD[2:])
         cx, cy, rx, ry = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2 * grow, (y1 - y0) / 2 * grow
         m = L0(); ImageDraw.Draw(m).ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=255)
         return m.filter(ImageFilter.GaussianBlur(blur)) if blur else m
     def poly(self, poly, fill=255):
+        # one plane (FRONT, SIDE or FLAT) filled in, at strength `fill`
         m = L0(); ImageDraw.Draw(m).polygon(self.pts(poly), fill=fill)
         return m
     def outline(self, poly, width=3):
+        # just the edge of one plane
         m = L0(); p = self.pts(poly)
         ImageDraw.Draw(m).line(p + [p[0]], fill=255, width=width, joint="curve")
         return m
 
 def save(img, name):
+    """Write `img` as OUT/<name>.jpg."""
     path = os.path.join(OUT, name + ".jpg")
     img.save(path, quality=95)
     print("wrote", path)
 
 # =============================================================================
-# 1. HEMISYNC - two tones, one from each side, beating where they meet
+# 01. HEMISPHERIC SYNC - two tones, one from each side, beating where they meet
 # =============================================================================
 def hemisync():
+    """01 HEMISPHERIC SYNC (neon, quote page 23).
+    A tone comes in from each side (magenta from the left, cyan from the right) at slightly different
+    wavelengths; inside the head they become one beating wave. The head's left half glows magenta, its
+    right half cyan, with Exhibit 2's own labels along the bottom.
+    """
     P = Place(960, 545, 800)
     img = vgradient((8, 6, 34), (4, 4, 20))
     neb = fbm(3)
@@ -128,7 +214,7 @@ def hemisync():
     # waves: left tone (magenta) and right tone (cyan), slightly different frequencies
     waves_l, waves_r, beat = L0(), L0(), L0()
     dl, dr_, db = ImageDraw.Draw(waves_l), ImageDraw.Draw(waves_r), ImageDraw.Draw(beat)
-    f1, f2 = 2 * math.pi / 118, 2 * math.pi / 112          # 100 Hz vs ~105 Hz, as wavelengths
+    f1, f2 = 2 * math.pi / 118, 2 * math.pi / 112          # two slightly different wavelengths (px)
     for k in range(7):
         yb = hy + (k - 3) * 46
         amp = 22 - abs(k - 3) * 4
@@ -191,10 +277,14 @@ def hemisync():
     return no_white(img)
 
 # =============================================================================
-# 2. RISO - three misregistered inks, halftone, echoes of the head
+# 02. RISO - three misregistered inks, halftone, echoes of the head
 # =============================================================================
 def halftone(intensity, cell, angle, maxr=None, seed=0):
-    """L image -> L image of dots on a rotated grid"""
+    """Turn a grey mask into halftone dots, the way a printer does.
+    The screen is covered by a grid of `cell` px, rotated by `angle` (radians: each ink uses its own angle,
+    as in real printing). Each grid point gets one dot whose area follows the brightness under it;
+    `maxr` is the radius of a full-strength dot. Returns a mask of the dots.
+    """
     maxr = maxr or cell * 0.62
     out = L0(); d = ImageDraw.Draw(out)
     small = intensity.resize((W // 2, H // 2), Image.BILINEAR)
@@ -213,10 +303,18 @@ def halftone(intensity, cell, angle, maxr=None, seed=0):
     return out
 
 def riso():
+    """02 RISO (quote page 20).
+    The first riso piece: the head-in-planes printed in three inks, with fading halftone echoes of the head
+    to its left. Its own INKS and lay() are the originals the shared riso helpers below were copied from.
+    """
     paper = RGB((22, 18, 36))
     paper = add(paper, colorize(fbm(11, ((40, 0.5), (6, 0.5))).point(lambda v: v * 14 // 255), (40, 35, 60)))
     INKS = {"blue": (46, 92, 210), "pink": (232, 62, 150), "teal": (48, 170, 170)}
     def lay(img, mask, ink, dx, dy, op=230):
+        """Print one ink onto the paper.
+        The mask is shifted by (dx, dy) to imitate misregistration, scaled by op/255 (ink strength),
+        coloured and added. On dark paper the inks add up like light.
+        """
         m = ImageChops.offset(mask, dx, dy).point(lambda v: v * op // 255)
         return add(img, colorize(m, ink))                    # inks add like light on dark paper
     img = paper
@@ -262,6 +360,7 @@ def riso():
 INKS = {"blue": (46, 92, 210), "pink": (232, 62, 150), "teal": (48, 170, 170)}
 
 def riso_paper(seed=11):
+    """Riso 'paper': a near-black violet with a faint cloudy texture."""
     return add(RGB((22, 18, 36)), colorize(fbm(seed, ((40, 0.5), (6, 0.5))).point(lambda v: v * 14 // 255), (40, 35, 60)))
 
 def lay(img, mask, ink, dx=0, dy=0, op=230):
@@ -269,6 +368,7 @@ def lay(img, mask, ink, dx=0, dy=0, op=230):
     return add(img, colorize(m, ink))
 
 def reg_marks(img):
+    """The registration crosses in the four corners, one per ink, slightly apart."""
     d = ImageDraw.Draw(img)
     for (x, y) in ((70, 70), (W - 70, 70), (70, H - 70), (W - 70, H - 70)):
         for c, o in ((INKS["teal"], 0), (INKS["pink"], 3), (INKS["blue"], -3)):
@@ -277,6 +377,7 @@ def reg_marks(img):
             d.line([(x + o, y - 22), (x + o, y + 22)], fill=c, width=2)
 
 def riso_footer(img, text):
+    """Bottom left of a riso piece: three ink swatches and the footer text on a dark plate."""
     d = ImageDraw.Draw(img)
     for i, c in enumerate(INKS.values()):
         d.rectangle((120 + i * 46, H - 82, 156 + i * 46, H - 64), fill=c)
@@ -285,7 +386,10 @@ def riso_footer(img, text):
     d.text((270, H - 86), text, font=ImageFont.truetype(FONT, 18), fill=(120, 110, 150))
 
 def riso_head(img, P, ghost=True, planes=True):
-    """the head-in-planes as riso layers (same treatment as 02)"""
+    """The head-in-planes as riso layers (the treatment from 02):
+    blue halftone planes, a pink halftone mass behind the head, the line drawing in teal with a faint
+    pink ghost (`ghost`), and the plane edges in blue. Each ink sits a little off register.
+    """
     if planes:
         blue = L0()
         for poly, t in ((FLAT, 150), (FRONT, 105), (SIDE, 70)):
@@ -305,11 +409,16 @@ def riso_head(img, P, ghost=True, planes=True):
     return img
 
 def neon_bg(seed=3):
+    """Neon background: a dark indigo gradient with a faint violet haze."""
     img = vgradient((8, 6, 34), (4, 4, 20))
     return add(img, colorize(fbm(seed).point(lambda v: v * 28 // 255), (60, 30, 120)))
 
 def neon_head(img, P, tint_l=(80, 200, 225), tint_r=None, plane_cols=((SIDE, PINK), (FRONT, CYAN), (FLAT, BLUE)), core=0.92):
-    """dark core + faint planes + glowing drawing (same treatment as 01)"""
+    """The head-in-planes in neon (the treatment from 01).
+    Darkens a patch behind the head (`core` = how dark), adds faint coloured planes with glowing edges,
+    then the line drawing with a glow: tinted `tint_l`, or `tint_l` on the left half and `tint_r` on the
+    right half when `tint_r` is given.
+    """
     hm = P.head(18, 1.02)
     img = Image.composite(RGB((7, 6, 30)), img, hm.point(lambda v: int(v * core)))
     for poly, c in plane_cols:
@@ -326,12 +435,15 @@ def neon_head(img, P, tint_l=(80, 200, 225), tint_r=None, plane_cols=((SIDE, PIN
     return Image.composite(inkc, img, ink.point(lambda v: v * 85 // 100))
 
 def neon_finish(img, seed):
+    """Last pass for every neon piece: colour fringe, grain, vignette, no pure white."""
     return no_white(vignette(grain(fringe(img, 2), 20, 2, seed), 120))
 
 def mono(size):
+    """The JetBrains Mono font at `size` px."""
     return ImageFont.truetype(FONT, size)
 
 def bez3(p0, p1, p2, p3, n=80):
+    """Points along a cubic Bezier curve from p0 to p3 (p1 and p2 pull the curve towards them)."""
     out = []
     for i in range(n + 1):
         t = i / n; u = 1 - t
@@ -343,6 +455,10 @@ def bez3(p0, p1, p2, p3, n=80):
 # 03. FOCUS LEVELS - riso rings, one per level
 # =============================================================================
 def focus():
+    """03 FOCUS LEVELS (riso, quote page 22).
+    Concentric halftone rings around the head, one per Focus level (10, 12, 15, 21). A leader line runs
+    from each ring out to its number and the report's description of that level.
+    """
     img = riso_paper(12)
     P = Place(720, 560, 700)
     hx, hy = P.pt(MID_X, 400)
@@ -385,6 +501,11 @@ def focus():
 # 04. HOLOGRAM - two coherent sources, the head appears in their interference
 # =============================================================================
 def hologram():
+    """04 HOLOGRAM (neon, quote page 8).
+    Two point sources, 'reference' at the left and 'object' at the right, send out rings of waves. Where the
+    rings cross they make an interference pattern, which is strongest inside the planes, as if the head
+    were being reconstructed out of it.
+    """
     img = neon_bg(31)
     sL, sR = (120, 560), (W - 120, 560)
     wl, wr = L0(), L0()
@@ -417,9 +538,13 @@ def hologram():
     return neon_finish(img, 33)
 
 # =============================================================================
-# 05. REBAL - the resonant energy balloon around the head
+# 05. ENERGY BALLOON - the energy balloon around the head
 # =============================================================================
 def rebal():
+    """05 ENERGY BALLOON (neon, quote page 19). (Named rebal after the piece's first title.)
+    Egg-shaped shells around the head, and streams of energy coming out of the crown and falling down
+    around them in all directions to the feet, as the report describes.
+    """
     img = neon_bg(51)
     P = Place(960, 560, 600)
     cx, cy = P.pt(MID_X, 410)
@@ -463,63 +588,12 @@ def rebal():
     return neon_finish(img, 53)
 
 # =============================================================================
-# 06. ENERGY CONVERSION BOX - put it in the box
-# =============================================================================
-def ecbox():
-    img = riso_paper(61)
-    ox, oy, s = 1300, 560, 250
-    c30, s30 = math.cos(math.radians(30)), math.sin(math.radians(30))
-    def iso(x, y, z):
-        return (ox + (x - y) * c30 * s, oy + (x + y) * s30 * s - z * s)
-    def face(pts3):
-        m = L0(); ImageDraw.Draw(m).polygon([iso(*p) for p in pts3], fill=255); return m
-    inner_back = ImageChops.lighter(face([(0, 0, 0), (1, 0, 0), (1, 0, 1), (0, 0, 1)]), face([(0, 0, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1)]))
-    left = face([(0, 1, 0), (1, 1, 0), (1, 1, 1), (0, 1, 1)])
-    right = face([(1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 0, 1)])
-    phi = math.radians(115)
-    lid = face([(0, 0, 1), (1, 0, 1), (1, -math.sin(phi - math.pi / 2), 1 + math.cos(phi - math.pi / 2)), (0, -math.sin(phi - math.pi / 2), 1 + math.cos(phi - math.pi / 2))])
-    img = lay(img, halftone(inner_back.point(lambda v: v * 210 // 255), 8, math.radians(45)), INKS["pink"], 3, -2, 200)
-    img = lay(img, halftone(left.point(lambda v: v * 170 // 255), 9, math.radians(15)), INKS["blue"], -4, 2)
-    img = lay(img, halftone(right.point(lambda v: v * 95 // 255), 9, math.radians(15)), INKS["blue"], -4, 2)
-    img = lay(img, halftone(lid.point(lambda v: v * 120 // 255), 9, math.radians(75)), INKS["teal"], 2, 3, 220)
-    edges = L0(); ed = ImageDraw.Draw(edges)
-    for a, b in [((0, 1, 0), (1, 1, 0)), ((1, 1, 0), (1, 0, 0)), ((0, 1, 0), (0, 1, 1)), ((1, 1, 0), (1, 1, 1)),
-                 ((1, 0, 0), (1, 0, 1)), ((0, 1, 1), (1, 1, 1)), ((1, 1, 1), (1, 0, 1)), ((0, 0, 1), (1, 0, 1)),
-                 ((0, 0, 1), (0, 1, 1))]:
-        ed.line([iso(*a), iso(*b)], fill=255, width=4)
-    ly, lz = -math.sin(phi - math.pi / 2), 1 + math.cos(phi - math.pi / 2)
-    for a, b in [((0, 0, 1), (0, ly, lz)), ((1, 0, 1), (1, ly, lz)), ((0, ly, lz), (1, ly, lz))]:
-        ed.line([iso(*a), iso(*b)], fill=255, width=4)
-    img = lay(img, edges, INKS["blue"], -2, 3, 235)
-    # the head, up and to the left
-    P = Place(640, 470, 640)
-    img = riso_head(img, P)
-    # worries leaving the head and dropping into the box
-    rnd = random.Random(66)
-    hx, hy = P.pt(MID_X, 400)
-    mouth = iso(0.5, 0.5, 1)
-    sq = {k: L0() for k in INKS}
-    for i in range(46):
-        t = i / 45
-        p = bez3((hx + 120, hy - 40), (hx + 520, hy - 330), (mouth[0] - 60, mouth[1] - 420), (mouth[0], mouth[1] + 10), 1)
-        x = (1 - t) ** 3 * (hx + 120) + 3 * (1 - t) ** 2 * t * (hx + 520) + 3 * (1 - t) * t * t * (mouth[0] - 60) + t ** 3 * mouth[0]
-        y = (1 - t) ** 3 * (hy - 40) + 3 * (1 - t) ** 2 * t * (hy - 330) + 3 * (1 - t) * t * t * (mouth[1] - 420) + t ** 3 * (mouth[1] + 10)
-        x += rnd.uniform(-26, 26) * (1 - t); y += rnd.uniform(-20, 20) * (1 - t)
-        r = 4 + 12 * (1 - t) * rnd.uniform(0.5, 1.0)
-        ang = rnd.uniform(0, math.pi)
-        poly = [(x + r * math.cos(ang + q * math.pi / 2), y + r * math.sin(ang + q * math.pi / 2)) for q in range(4)]
-        ImageDraw.Draw(sq[rnd.choice(["pink", "teal", "pink", "blue"])]).polygon(poly, fill=255)
-    for k, m in sq.items():
-        img = lay(img, m, INKS[k], rnd.randint(-3, 3), rnd.randint(-3, 3), 230)
-    reg_marks(img)
-    riso_footer(img, "ENERGY CONVERSION BOX")
-    return no_white(grain(img, 26, 1, 67), 120)
-
-# =============================================================================
-# 06. RESONANT TUNING - a Chladni plate humming under the head
+# 06. RESONATE TUNING - a Chladni plate humming under the head
 # =============================================================================
 def chladni(size, n, m, width=0.07):
-    """nodal-line intensity (L, size x size) for plate mode (n, m)"""
+    """A Chladni figure: where sand gathers on a square plate vibrating in mode (n, m).
+    Returns a size x size mask, bright along the still (nodal) lines; `width` sets how thick they are.
+    """
     g = Image.new("L", (size, size), 0)
     px = g.load()
     for j in range(size):
@@ -533,6 +607,10 @@ def chladni(size, n, m, width=0.07):
     return g
 
 def tuning():
+    """06 RESONATE TUNING (riso, quote page 19).
+    The hum: a wave runs in from the left into a vibrating square plate. The plate's sand pattern (two
+    Chladni modes, pink under teal) lies under the head, which floats over its centre.
+    """
     img = riso_paper(63)
     side, cx, cy = 900, 1180, 540
     x0, y0 = cx - side // 2, cy - side // 2
@@ -572,6 +650,10 @@ def tuning():
 # 07. CLICK-OUT - the head comes apart into dots and drifts off
 # =============================================================================
 def clickout():
+    """07 CLICK-OUT (riso, quote page 14).
+    The head printed normally on the left and coming apart into its halftone dots on the right: the
+    further right a part is, the further its dots have drifted away.
+    """
     img = riso_paper(71)
     P = Place(700, 545, 760)
     hx, hy = P.pt(MID_X, 400)
@@ -616,6 +698,10 @@ def clickout():
 # 08. EARTH RESONANCE - a standing wave between the ground and the ionosphere
 # =============================================================================
 def earth():
+    """08 EARTH RESONANCE (neon, quote page 6).
+    The curve of the planet at the bottom, the dashed ionosphere above it, and a standing wave in the cavity
+    between them with its nodes marked. The head floats above it all.
+    """
     img = neon_bg(81)
     rnd = random.Random(82)
     stars = RGB(); sd = ImageDraw.Draw(stars)
@@ -677,6 +763,10 @@ def earth():
 # 09. PENDULUM - the head as the bob of a swinging pendulum
 # =============================================================================
 def pendulum():
+    """09 PENDULUM (riso, quote page 14).
+    The head as the bob of a pendulum hung from above the screen: fading ghosts of it at earlier points of
+    its swing, a dotted path and an angle scale under the pivot.
+    """
     img = riso_paper(91)
     pv = (W / 2, -140)
     Lp = 880
@@ -734,7 +824,12 @@ def pendulum():
 FIGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures")
 
 def fig_ink(name, cx, cy, h, erase=(), blur=0.6, thr=40):
-    """the report's line drawing as a white-on-black mask, centred at (cx, cy), h px tall"""
+    """Load one of the report's figures (from ./figures) as a mask with white lines,
+    `h` px tall and centred at (cx, cy).
+    `erase`: boxes, in the figure's own pixels, to blank out first (captions, stray marks).
+    `thr`: drops faint scan noise; `blur`: softens the lines.
+    Returns (mask, (x0, y0, scale)), so callers can work out where a point of the figure lands on screen.
+    """
     im = Image.open(os.path.join(FIGS, name)).convert("L")
     d = ImageDraw.Draw(im)
     for box in erase:
@@ -748,12 +843,16 @@ def fig_ink(name, cx, cy, h, erase=(), blur=0.6, thr=40):
     return m, (x0, y0, sc)
 
 def wrap_text(d, xy, text, font, fill, width_chars, lh):
+    """Draw `text` wrapped at `width_chars` characters per line, lines `lh` px apart."""
     import textwrap
     for i, ln in enumerate(textwrap.wrap(text, width_chars)):
         d.text((xy[0], xy[1] + i * lh), ln, font=font, fill=fill)
 
 def page_quote(img, x, y, page, text, style="riso", width=40, plate=False):
-    """the report's page number, big, with a quote from that page (as on 12 / PAGE 25)"""
+    """The page number, big, with a quote from that page under it (the look of 12 / PAGE 25).
+    `page` can be a number or text such as "MEMO 1"; `width` is characters per line;
+    `plate=True` puts a dark plate behind it when the art underneath is busy.
+    """
     import textwrap
     d = ImageDraw.Draw(img)
     lines = textwrap.wrap(text, width)
@@ -773,6 +872,11 @@ def page_quote(img, x, y, page, text, style="riso", width=40, plate=False):
 # 10. COSMIC EGG - Exhibit 4, Figure B, printed in three inks
 # =============================================================================
 def cosmicegg():
+    """10 COSMIC EGG (riso, quote page 8).
+    Exhibit 4 Figure B, the report's hand-drawn cosmic egg, printed in three inks: a soft pink mass,
+    blue halftone that follows the drawing's density, teal lines. A small head at the top left is linked to
+    the egg's shell by a dashed line.
+    """
     img = riso_paper(101)
     cx, cy, h = 1150, 560, 700
     m, (x0, y0, sc) = fig_ink("ex4_cosmic_egg.png", cx, cy, h, erase=[(0, 950, 2000, 1000), (0, 880, 380, 1000)], blur=0.35, thr=120)
@@ -804,6 +908,10 @@ def cosmicegg():
 # 11. THE ABSOLUTE IN INFINITY - Exhibit 3, the "click out" diagram, in neon
 # =============================================================================
 def absolute():
+    """11 THE ABSOLUTE IN INFINITY (neon, quote page 14).
+    Exhibit 3 as glowing lines: the 'clicked out' bands at top and bottom in magenta, the time-space band
+    in cyan, the titles in lavender. A small head on the left.
+    """
     img = neon_bg(111)
     cx, cy, h = 1215, 540, 560
     m, (x0, y0, sc) = fig_ink("ex3_absolute.png", cx, cy, h, blur=0.7)
@@ -831,6 +939,10 @@ def absolute():
 # 12. PAGE 25 - the torus, and the page that went missing
 # =============================================================================
 def page25():
+    """12 PAGE 25 (riso).
+    Exhibit 4 Figure C, the torus, printed big, with the quote from page 25, the page missing from most
+    copies of the report.
+    """
     img = riso_paper(121)
     cx, cy, h = 1290, 560, 780
     m, (x0, y0, sc) = fig_ink("ex4_torus.png", cx, cy, h, blur=0.4, thr=110)
@@ -855,6 +967,10 @@ def page25():
 # 13. THE WHEEL - Focus 15, time as a huge wheel with spokes into the past
 # =============================================================================
 def wheel():
+    """13 THE WHEEL (riso, quote page 22).
+    Focus 15's 'huge wheel' of time: a halftone rim with twelve spokes. Each spoke ends in an earlier copy
+    of the head, fading the further back it goes; the present head sits at the hub.
+    """
     img = riso_paper(131)
     cx, cy, R = 1190, 540, 420
     rim = L0(); ImageDraw.Draw(rim).ellipse((cx - R, cy - R, cx + R, cy + R), outline=255, width=46)
@@ -892,6 +1008,10 @@ def wheel():
 # 14. COLOR BREATHING - Focus 12, vivid colours breathed around the head
 # =============================================================================
 def colorbreath():
+    """14 COLOR BREATHING (neon, quote page 21).
+    Soft bands of colour breathing out around the head, and a breath curve from inhale to exhale along
+    the bottom.
+    """
     img = neon_bg(141)
     cx, cy = 960, 540
     cols = [PINK, LAV, BLUE, CYAN, TEAL, LAV, PINK, BLUE]
@@ -918,54 +1038,13 @@ def colorbreath():
     return neon_finish(img, 143)
 
 # =============================================================================
-# 15. THE PART ENCODES THE WHOLE - a broken hologram, every shard holds the head
-# =============================================================================
-def shards():
-    img = riso_paper(151)
-    rnd = random.Random(152)
-    X0, Y0, X1, Y1 = 640, 130, 1800, 950
-    seeds = [(rnd.uniform(X0, X1), rnd.uniform(Y0, Y1)) for _ in range(13)]
-    sc = 6
-    w, h = (X1 - X0) // sc, (Y1 - Y0) // sc
-    lab = Image.new("L", (w, h), 0); lp = lab.load()
-    for j in range(h):
-        for i in range(w):
-            x, y = X0 + i * sc, Y0 + j * sc
-            lp[i, j] = min(range(len(seeds)), key=lambda q: (seeds[q][0] - x) ** 2 + (seeds[q][1] - y) ** 2)
-    center = ((X0 + X1) / 2, (Y0 + Y1) / 2)
-    for q, (sx, sy) in enumerate(seeds):
-        m0 = lab.point(lambda v, q=q: 255 if v == q else 0).resize((X1 - X0, Y1 - Y0), Image.BILINEAR)
-        m0 = m0.filter(ImageFilter.GaussianBlur(2)).point(lambda v: 255 if v > 127 else 0).filter(ImageFilter.MinFilter(9))
-        bb = m0.getbbox()
-        if not bb:
-            continue
-        m = L0(); m.paste(m0, (X0, Y0))
-        # drift each shard outward a little, as if dropped and broken
-        dx, dy = (sx - center[0]) * 0.07, (sy - center[1]) * 0.07
-        m = ImageChops.offset(m, int(dx), int(dy))
-        bx0, by0, bx1, by1 = m.getbbox()
-        size = min(bx1 - bx0, by1 - by0)
-        tile = RGB()
-        tile = lay(tile, halftone(m.point(lambda v: v * 60 // 255), 9, math.radians(15)), INKS["blue"], -3, 2, 220)
-        T = Place((bx0 + bx1) / 2, (by0 + by1) / 2, size * 0.95)
-        hm = T.head(max(4, size * 0.05), 1.05)
-        tile = lay(tile, halftone(hm.point(lambda v: v * 140 // 255), 6, math.radians(45), 3.6), INKS["pink"], 3, -2, 200)
-        ink = T.ink(95, 2.4, 0.6 + 120 / max(60, size))          # the smaller the shard, the fuzzier
-        tile = lay(tile, ink, INKS["teal"], 0, 0, 240)
-        mrgb = Image.merge("RGB", [m] * 3)
-        img = add(img, ImageChops.multiply(tile, mrgb))
-        edge = ImageChops.subtract(m, m.filter(ImageFilter.MinFilter(5)))
-        img = lay(img, edge, INKS["teal"], -2, 2, 200)
-    d = ImageDraw.Draw(img)
-    page_quote(img, 120, 300, 8, "\u201ceach individual piece would recreate the entire holographic image\u201d", "riso", 26)
-    reg_marks(img)
-    riso_footer(img, "THE PART ENCODES THE WHOLE")
-    return no_white(grain(img, 26, 1, 153), 120)
-
-# =============================================================================
 # 16. OUR GALAXY - Exhibit 5, relative position of our galaxy in the universe
 # =============================================================================
 def galaxy():
+    """16 OUR GALAXY (neon, quote page 15).
+    Exhibit 5 as glowing lines, magenta at the top fading to cyan, a glowing dot where our galaxy sits,
+    and a head on the left.
+    """
     img = neon_bg(161)
     cx, cy, h = 1230, 545, 920
     m, (x0, y0, sc) = fig_ink("ex5_galaxy.png", cx, cy, h, blur=0.6, thr=90)
@@ -987,18 +1066,23 @@ def galaxy():
     return neon_finish(img, 163)
 
 # =============================================================================
-# shared bits for 17-25
+# shared helpers for 17-42
 # =============================================================================
 def head_center(P):
+    """Where the centre of the head lands on screen for Place P."""
     x0, y0 = P.pt(*HEAD[:2]); x1, y1 = P.pt(*HEAD[2:])
     return (x0 + x1) / 2, (y0 + y1) / 2
 
 def place_on_head(hx, hy, h):
-    """a Place whose head (not its whole drawing) is centred at (hx, hy)"""
+    """A Place whose head (not the whole drawing) is centred at (hx, hy), `h` px tall."""
     s = h / (CY1 - CY0)
     return Place(hx - ((HEAD[0] + HEAD[2]) / 2 - (CX0 + CX1) / 2) * s, hy - ((HEAD[1] + HEAD[3]) / 2 - (CY0 + CY1) / 2) * s, h)
 
 def riso_fig(img, m, mass_op=95, dens_op=170):
+    """Print a report figure (a mask from fig_ink) in riso style: a pink mass behind it, a blue halftone
+    of how dense the drawing is, the lines in teal with a faint pink ghost.
+    `mass_op` and `dens_op` set the strength of the pink and blue layers.
+    """
     mass = m.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(22))
     img = lay(img, halftone(mass.point(lambda v: v * 9 // 10), 9, math.radians(45)), INKS["pink"], 5, -3, mass_op)
     dens = m.filter(ImageFilter.GaussianBlur(7)).point(lambda v: min(255, v * 18 // 10))
@@ -1007,15 +1091,20 @@ def riso_fig(img, m, mass_op=95, dens_op=170):
     return lay(img, m, INKS["pink"], 6, 4, 70)
 
 def neon_fig(img, m, tint):
+    """Draw a mask as glowing lines. `tint` is a full-screen RGB image, so the colour can change across
+    the screen (a plain colour is RGB(c)).
+    """
     inkc = ImageChops.multiply(Image.merge("RGB", [m] * 3), tint)
     img = add(img, glow(inkc, ((2, 0.8), (9, 0.5), (30, 0.25))))
     return Image.composite(inkc, img, m.point(lambda v: v * 85 // 100))
 
 def neon_label(img, t, dx=0):
+    """The small caption centred at the bottom of a neon piece; `dx` nudges it sideways."""
     d = ImageDraw.Draw(img)
     d.text((W // 2 - d.textlength(t, font=mono(17)) / 2 + dx, H - 92), t, font=mono(17), fill=(140, 110, 195))
 
 def neon_line(img, pts, col, width=2, g=((1, 0.8), (7, 0.45), (22, 0.2))):
+    """Draw a glowing line through `pts`. Returns (new image, the line's mask)."""
     m = L0(); ImageDraw.Draw(m).line(pts, fill=255, width=width, joint="curve")
     return add(img, glow(colorize(m, col), g)), m
 
@@ -1023,6 +1112,9 @@ def neon_line(img, pts, col, width=2, g=((1, 0.8), (7, 0.45), (22, 0.2))):
 # 17. THE HOMUNCULUS - Exhibit 1, Figure A
 # =============================================================================
 def homunculus():
+    """17 THE HOMUNCULUS (riso, quote page 3).
+    Exhibit 1 Figure A, the homunculus, printed big in three inks, with a small head at the lower left.
+    """
     img = riso_paper(171)
     m, _ = fig_ink("ex1_homunculus.png", 1230, 520, 560, blur=0.4, thr=110)
     img = riso_fig(img, m)
@@ -1037,6 +1129,10 @@ def homunculus():
 # 18. BRAIN STIMULATION - Exhibit 1, Figure C, rocked by the heartbeat
 # =============================================================================
 def brainstim():
+    """18 BRAIN STIMULATION (neon, quote page 6).
+    Exhibit 1 Figure C (the brain and its ventricles) in cyan, with a faint magenta copy a few pixels
+    higher for the brain's tiny up-and-down movement, over a heartbeat trace.
+    """
     img = neon_bg(181)
     cx, cy, h = 1215, 470, 450
     m, _ = fig_ink("ex1_ventricles.png", cx, cy, h, blur=0.5, thr=100)
@@ -1065,6 +1161,10 @@ def brainstim():
 # 19. ENERGY ENTRAINMENT - the body as a coherent oscillator in the earth's field
 # =============================================================================
 def entrain():
+    """19 ENERGY ENTRAINMENT (riso, quote page 6).
+    Field lines like a magnet's loop out around the head; every other band is printed in blue halftone,
+    and everything fades towards the edges of the screen.
+    """
     img = riso_paper(191)
     P = Place(1060, 560, 500)
     hx, hy = head_center(P)
@@ -1103,6 +1203,10 @@ def entrain():
 # 20. SELF COGNITION - knowing that you know: the head inside the head inside the head
 # =============================================================================
 def selfcog():
+    """20 SELF COGNITION (neon, quote page 9).
+    Knowing that you know: a big head with smaller heads nested inside it, each centred on the one
+    around it.
+    """
     img = neon_bg(201)
     P = Place(1080, 545, 760)
     img = neon_head(img, P, tint_l=(215, 80, 185), tint_r=(80, 200, 225))
@@ -1122,6 +1226,10 @@ def selfcog():
 # 21. PATTERNING - a thought-hologram projected out into the universe
 # =============================================================================
 def patterning():
+    """21 PATTERNING (riso, quote page 20).
+    The head projects a cone of halftone out to a round 'thought hologram' (interference rings) that holds
+    a small copy of the head.
+    """
     img = riso_paper(211)
     P = Place(500, 590, 500)
     hx, hy = head_center(P)
@@ -1157,6 +1265,10 @@ def patterning():
 # 22. REMOTE VIEWING - the energy bar turned into a whirling vortex
 # =============================================================================
 def remoteview():
+    """22 REMOTE VIEWING (neon, quote page 21).
+    The 'bar of energy' glows in front of the head, and a dashed line runs from it into a whirling spiral
+    vortex on the right.
+    """
     img = neon_bg(221)
     vx, vy = 1330, 520
     arms = 7
@@ -1191,6 +1303,9 @@ def remoteview():
 # 23. PROBLEM SOLVING - the sudden, holistic answer
 # =============================================================================
 def problem():
+    """23 PROBLEM SOLVING (riso, quote page 20).
+    The sudden answer: a sunburst of alternating blue and pink rays bursting out from behind the head.
+    """
     img = riso_paper(231)
     P = Place(1180, 560, 560)
     hx, hy = head_center(P)
@@ -1220,6 +1335,10 @@ def problem():
 # 24. REM SLEEP - rapid eye movement, and the self that slips out
 # =============================================================================
 def remsleep():
+    """24 REM SLEEP (neon, quote page 23).
+    The sleeper's face drifting up out of the head in two fading copies, with a rapid-eye-movement trace
+    on the right.
+    """
     img = neon_bg(241)
     P = Place(1060, 640, 560)
     hx, hy = head_center(P)
@@ -1248,6 +1367,10 @@ def remsleep():
 # 25. STANDING WAVES - energy drawn up the spine into the ventricles (Exhibit 1, Fig B)
 # =============================================================================
 def standing():
+    """25 STANDING WAVES (riso, quote page 1).
+    Exhibit 1 Figure B (side view of the brain), with a column of energy rising up the spine into it,
+    pinched into the lobes of a standing wave.
+    """
     img = riso_paper(251)
     cx, cy, h = 1240, 380, 480
     m, (x0, y0, sc) = fig_ink("ex1_lateral.png", cx, cy, h, blur=0.4, thr=110)
@@ -1272,8 +1395,16 @@ def standing():
     riso_footer(img, "STANDING WAVES · EXHIBIT 1 · FIGURE B")
     return no_white(grain(img, 26, 1, 253), 120)
 
+# =============================================================================
+# 15. THE PART ENCODES THE WHOLE - the head as a mosaic of itself
+# =============================================================================
 def mosaic():
-    """15: the big head-in-planes built only out of smaller copies of itself (quadtree: detail gets smaller pieces)"""
+    """15 THE PART ENCODES THE WHOLE (riso, quote page 8).
+    The big head-in-planes built only out of smaller copies of itself.
+    A quadtree picks the tiles: start with big tiles and split any tile that sits on detail (strong contrast
+    in the big drawing) or on the outline, down to about 14 px. Each tile is a tiny head-in-planes whose
+    brightness follows the big drawing under it, so the face shows up in the pattern of tiles.
+    """
     from PIL import ImageStat
     img = riso_paper(151)
     P = Place(1180, 545, 1000)
@@ -1347,7 +1478,7 @@ def mosaic():
 # 26-42: one piece for every page of the report not yet quoted (cover memo, then pages 2-28)
 # =============================================================================
 def riso_head_inks(img, P, line="teal", mass="pink"):
-    """riso_head with the inks swapped around"""
+    """riso_head with the inks moved around: `line` colours the drawing, `mass` the patch behind the head."""
     blue = L0()
     for poly, t in ((FLAT, 150), (FRONT, 105), (SIDE, 70)):
         blue = ImageChops.lighter(blue, ImageChops.multiply(P.poly(poly, t), fbm(30 + t).point(lambda v: 140 + v * 115 // 255)))
@@ -1360,12 +1491,17 @@ def riso_head_inks(img, P, line="teal", mass="pink"):
     return lay(img, edge, INKS["blue"], -3, 5, 230)
 
 def dashed(d, a, b, n=30, **kw):
+    """Draw a dashed straight line from a to b: n pieces, every other one drawn."""
     for i in range(0, n, 2):
         t0, t1 = i / n, (i + 1) / n
         d.line([(a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0), (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1)], **kw)
 
 # 26. cover memo, page 1 -------------------------------------------------------
 def tasking():
+    """26 THE TASKING (riso, cover memo page 1).
+    The memo's subject, recipient and date typed out on the left; the head inside a seal-like ring on the
+    right.
+    """
     img = riso_paper(261)
     P = Place(1380, 560, 640)
     ring = L0(); rd = ImageDraw.Draw(ring)
@@ -1390,6 +1526,9 @@ def tasking():
 
 # 27. cover memo, page 2 -------------------------------------------------------
 def lastword():
+    """27 NOT THE LAST WORD (neon, cover memo page 2).
+    A trail of dots shrinking and fading away from the head: the study isn't the last word.
+    """
     img = neon_bg(271)
     P = Place(700, 560, 600)
     img = neon_head(img, P, tint_l=(215, 80, 185), tint_r=(80, 200, 225))
@@ -1406,6 +1545,9 @@ def lastword():
 
 # 28. page 2, Exhibit 1 whole --------------------------------------------------
 def cortex():
+    """28 THE CORTEX AND THE HOMUNCULUS (neon, page 2).
+    All three Exhibit 1 drawings together, each in its own colour.
+    """
     img = neon_bg(281)
     for name, cx, cy, h, c in (("ex1_homunculus.png", 1180, 330, 380, (225, 90, 195)),
                                ("ex1_lateral.png", 860, 790, 320, (170, 140, 235)),
@@ -1418,6 +1560,10 @@ def cortex():
 
 # 29. page 4, the cathode ray tube ---------------------------------------------
 def crt():
+    """29 CATHODE RAY TUBE (neon, page 4).
+    An old monitor showing four brainwave traces that slow down and deepen from left to right (the subject
+    relaxing), with scanlines over the screen and the head looking on.
+    """
     img = neon_bg(291)
     x0, y0, x1, y1 = 950, 230, 1790, 830
     bez = L0(); bd = ImageDraw.Draw(bez)
@@ -1451,6 +1597,10 @@ def crt():
 
 # 30. page 5, the beat frequency -----------------------------------------------
 def beat():
+    """30 BEAT FREQUENCY (riso, page 5).
+    A left-ear wave and a right-ear wave of slightly different frequencies, their sum, and the pink 'beat'
+    envelope the brain hears.
+    """
     img = riso_paper(301)
     P = Place(1340, 400, 470)
     img = riso_head(img, P)
@@ -1482,6 +1632,10 @@ def beat():
 
 # 31. page 7, oscillating energy grids -----------------------------------------
 def grids():
+    """31 OSCILLATING ENERGY GRIDS (riso, page 7).
+    A wavy grid over the whole screen, printed strongly where the head and planes are, so the head is made
+    of oscillating grid lines.
+    """
     img = riso_paper(311)
     P = Place(1180, 545, 680)
     cover = P.head(10, 1.15)
@@ -1509,6 +1663,9 @@ def grids():
 
 # 32. page 10, Exhibit 2 as printed --------------------------------------------
 def plate2():
+    """32 CONSCIOUSNESS ENERGY GRID (riso, page 10).
+    Exhibit 2 printed whole, labels and all: the plate the head drawing itself comes from.
+    """
     img = riso_paper(321)
     m, _ = fig_ink("ex2_grid.png", 1010, 610, 520, blur=0.3, thr=110)
     img = riso_fig(img, m, 55, 110)
@@ -1519,6 +1676,9 @@ def plate2():
 
 # 33. page 11, infinity --------------------------------------------------------
 def infinity():
+    """33 INFINITY (neon, page 11).
+    A large infinity loop, magenta on one half and cyan on the other, crossing at the head.
+    """
     img = neon_bg(331)
     cx, cy, a = 1150, 560, 560
     pts = []
@@ -1526,9 +1686,6 @@ def infinity():
         t = i / 1200 * 2 * math.pi
         s = 1 + math.sin(t) ** 2
         pts.append((cx + a * math.cos(t) / s, cy + a * 0.9 * math.sin(t) * math.cos(t) / s))
-    for k in range(len(pts) - 1):
-        pass
-    left = [p for p in pts if p[0] <= cx]; right = [p for p in pts if p[0] > cx]
     img, _ = neon_line(img, pts[:601], (215, 80, 185), 3)
     img, _ = neon_line(img, pts[600:], (90, 195, 230), 3)
     img = neon_head(img, place_on_head(cx, cy, 330), tint_l=(215, 80, 185), tint_r=(80, 200, 225))
@@ -1538,6 +1695,10 @@ def infinity():
 
 # 34. page 12, through the looking glass ---------------------------------------
 def lookingglass():
+    """34 THROUGH THE LOOKING GLASS (riso, page 12).
+    The head in front of an oval mirror. Inside the mirror is its reflection, mirrored and with its inks
+    swapped.
+    """
     img = riso_paper(341)
     mx, my, rx, ry = 1240, 540, 290, 410
     oval = L0(); ImageDraw.Draw(oval).ellipse((mx - rx, my - ry, mx + rx, my + ry), fill=255)
@@ -1559,6 +1720,9 @@ def lookingglass():
 
 # 35. page 13, Exhibit 3 in ink ------------------------------------------------
 def clickedout():
+    """35 CLICKED OUT (riso, page 13).
+    Exhibit 3 printed in three inks (piece 11 is its neon version).
+    """
     img = riso_paper(351)
     m, _ = fig_ink("ex3_absolute.png", 1190, 600, 600, blur=0.4, thr=110)
     img = riso_fig(img, m, 90, 160)
@@ -1569,6 +1733,10 @@ def clickedout():
 
 # 36. page 16, the quasar photograph -------------------------------------------
 def quasar():
+    """36 QUASAR (riso, page 16).
+    Exhibit 4 Figure A, the report's photograph of a quasar, printed as big halftone dots: pink for the
+    bright core, blue for its wider glow, the scan's own grain faintly in teal.
+    """
     img = riso_paper(361)
     ph = Image.open(os.path.join(FIGS, "ex4_quasar.png")).convert("L")
     h = 760; w = int(ph.width * h / ph.height)
@@ -1593,6 +1761,9 @@ def quasar():
 
 # 37. page 17, Exhibit 5 in ink ------------------------------------------------
 def torus5():
+    """37 TORUS (riso, page 17).
+    Exhibit 5 printed in three inks (piece 16 is its neon version).
+    """
     img = riso_paper(371)
     m, _ = fig_ink("ex5_galaxy.png", 1250, 545, 900, blur=0.45, thr=100)
     img = riso_fig(img, m, 90, 170)
@@ -1604,6 +1775,10 @@ def torus5():
 
 # 38. page 18, the story throughout time ---------------------------------------
 def throughtime():
+    """38 THROUGHOUT TIME (neon, page 18).
+    Nine heads along a spiral from the past (left, magenta) to the future (right, cyan). Nearer heads are
+    bigger, and they are drawn back to front so the near ones cover the far ones.
+    """
     img = neon_bg(381)
     N = 9
     heads = []
@@ -1628,6 +1803,10 @@ def throughtime():
 
 # 39. page 24, pseudoscopic ----------------------------------------------------
 def pseudoscopic():
+    """39 PSEUDOSCOPIC (riso, page 24).
+    On the left the head as normal; on the right the same head mirrored, upside down and with its inks
+    swapped: 'inside out or backwards'.
+    """
     img = riso_paper(391)
     img = riso_head(img, Place(560, 620, 520))
     other = riso_head_inks(riso_paper(392), Place(560, 620, 520), line="pink", mass="teal")
@@ -1646,6 +1825,9 @@ def pseudoscopic():
 
 # 40. page 26, step by step ----------------------------------------------------
 def steps():
+    """40 STEP BY STEP (neon, page 26).
+    Glowing steps rising from the bottom left up to the head at the top right, magenta turning to cyan.
+    """
     img = neon_bg(401)
     n = 8
     for i in range(n):
@@ -1664,6 +1846,9 @@ def steps():
 
 # 41. page 27, the multi-focus approach ----------------------------------------
 def multifocus():
+    """41 MULTI-FOCUS (riso, page 27).
+    Three heads (the past, the present and the future) with dashed lines converging on one target.
+    """
     img = riso_paper(411)
     tx, ty = 1150, 600
     viewers = [((540, 760, 290), "FOCUS 15 · the immediate past", INKS["blue"]),
@@ -1675,8 +1860,6 @@ def multifocus():
     rings = L0(); rd = ImageDraw.Draw(rings)
     for r in (18, 46, 74):
         rd.ellipse((tx - r, ty - r, tx + r, ty + r), outline=255, width=5)
-    img = lay(img, Image.new("L", (W, H), 0).point(lambda v: 0), INKS["teal"])
-    img = Image.composite(riso_paper(411), img, rings.filter(ImageFilter.MaxFilter(1)).point(lambda v: 0))
     disc = L0(); ImageDraw.Draw(disc).ellipse((tx - 90, ty - 90, tx + 90, ty + 90), fill=255)
     img = Image.composite(riso_paper(411), img, disc)
     img = lay(img, rings, INKS["pink"], 0, 0, 230)
@@ -1694,6 +1877,10 @@ def multifocus():
 
 # 42. page 28, the bibliography ------------------------------------------------
 def bibliography():
+    """42 BIBLIOGRAPHY (riso, page 28).
+    The report's nine sources as book spines on a shelf, titles running up the spines, and the head as a
+    bookend.
+    """
     img = riso_paper(421)
     books = [("BENTOV", "STALKING THE WILD PENDULUM"), ("FERGUSON", "KARL PRIBRAM'S CHANGING REALITY"),
              ("GLIEDMAN", "EINSTEIN AGAINST THE ODDS"), ("JAGER", "THE LAMP TURN LASER"),
@@ -1727,6 +1914,7 @@ def bibliography():
     return no_white(grain(img, 26, 1, 423), 120)
 
 # =============================================================================
+# every piece: (number, title, the function that draws it). The title is used in the label and file name.
 SERIES = [("01", "HEMISPHERIC SYNC", hemisync), ("02", "RISO", riso), ("03", "FOCUS LEVELS", focus),
           ("04", "HOLOGRAM", hologram), ("05", "ENERGY BALLOON", rebal), ("06", "RESONATE TUNING", tuning),
           ("07", "CLICK-OUT", clickout), ("08", "EARTH RESONANCE", earth), ("09", "PENDULUM", pendulum),
@@ -1742,15 +1930,19 @@ SERIES = [("01", "HEMISPHERIC SYNC", hemisync), ("02", "RISO", riso), ("03", "FO
           ("38", "THROUGHOUT TIME", throughtime), ("39", "PSEUDOSCOPIC", pseudoscopic), ("40", "STEP BY STEP", steps),
           ("41", "MULTI-FOCUS", multifocus), ("42", "BIBLIOGRAPHY", bibliography)]
 
+# =============================================================================
+# render: run each piece's function, add the series label at the top left, save it
+# =============================================================================
 os.makedirs(OUT, exist_ok=True)
 for num, title, fn in SERIES:
-    if WHICH and num not in WHICH:
+    if WHICH and num not in WHICH:              # only the numbers given on the command line, if any
         continue
     img = fn()
+    # "THE GATEWAY SERIES   07 / 42   CLICK-OUT" on a small dark plate
     lbl = f"THE GATEWAY SERIES   {num} / {len(SERIES):02d}   {title}"
     d = ImageDraw.Draw(img)
     x0, y0, x1, y1 = d.textbbox((120, 62), lbl, font=mono(16))
     d.rounded_rectangle((x0 - 10, y0 - 7, x1 + 10, y1 + 7), radius=4, fill=(14, 12, 28))
     d.text((120, 62), lbl, font=mono(16), fill=(110, 100, 150))
-    slug = title.lower().replace(" ", "-")
+    slug = title.lower().replace(" ", "-")      # e.g. gateway-series-07-click-out.jpg
     save(img, f"gateway-series-{num}-{slug}")

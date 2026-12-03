@@ -2,11 +2,17 @@
 # Cut the report's figures out of the declassified PDF into ./figures (needed by the pieces that trace the exhibits).
 # usage: ./make_figures.sh CIA-RDP96-00788R001700210016-5.pdf
 #   (the 29-page copy from the CIA reading room; needs poppler's pdfimages and ImageMagick)
-set -euo pipefail
+#
+# Each page of the PDF is one scanned image. pdfimages pulls a page's scan out at full resolution,
+# then ImageMagick crops each figure out of it by pixel box (WIDTHxHEIGHT+LEFT+TOP) and paints white
+# over captions and stray marks that fall inside the box.
+
+set -euo pipefail                      # stop at the first error
 PDF=${1:?usage: $0 report.pdf}
 OUT="$(cd "$(dirname "$0")" && pwd)/figures"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$OUT"
+# page N -> path of its scan, extracted into a temporary folder
 page() { pdfimages -f "$1" -l "$1" -png "$PDF" "$TMP/p$1"; echo "$TMP/p$1-000.png"; }
 P4=$(page 4); P12=$(page 12); P15=$(page 15); P18=$(page 18); P20=$(page 20)
 # Exhibit 1: the homunculus, the lateral view, the ventricles

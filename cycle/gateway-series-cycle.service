@@ -1,3 +1,5 @@
+# Shows the next Gateway Series wallpaper once and exits. Started by gateway-series-cycle.timer.
+# Install: copy to ~/.config/systemd/user/ (with the .timer), and gateway-series-cycle to ~/.local/bin/.
 [Unit]
 Description=Next wallpaper from The Gateway Series
 

@@ -1,9 +1,14 @@
+# Runs gateway-series-cycle.service every 20 minutes while you're logged in.
+# Turn on:  systemctl --user enable --now gateway-series-cycle.timer
+# Turn off: systemctl --user disable --now gateway-series-cycle.timer
 [Unit]
 Description=Cycle The Gateway Series wallpapers every 20 minutes
 
 [Timer]
+# first change 20 minutes after login, then every 20 minutes after the last one
 OnActiveSec=20min
 OnUnitActiveSec=20min
+# allow it to run up to 30 seconds late (lets the system batch wakeups)
 AccuracySec=30s
 
 [Install]
