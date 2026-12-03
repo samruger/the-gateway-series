@@ -67,12 +67,27 @@ No pure white anywhere; highlights stay in the koi teal / lavender range.
 
 The finished images are in [`wallpapers/`](wallpapers).
 
+## Dependencies
+
+| What | Needed for | Arch package | Tested with |
+|---|---|---|---|
+| Python 3 | rendering | `python` | 3.14 |
+| Pillow | rendering (all drawing) | `python-pillow` | 13.0 |
+| JetBrainsMono Nerd Font | rendering (every label and quote) | `ttf-jetbrains-mono-nerd` | 3.5 |
+| poppler (`pdfimages`) | `make_figures.sh` only | `poppler` | 26.10 |
+| ImageMagick 7 (`magick`) | `make_figures.sh` only | `imagemagick` | 7.1 |
+| Omarchy, systemd, bash | `cycle/` only (desktop rotation) | — | — |
+
+Rendering needs only the first three; the figures it reads are already in the repo. Python's standard
+library covers the rest. The font is loaded from the path in `FONT` at the top of
+`the_gateway_series.py`; change it if yours lives elsewhere. `make_figures.sh` calls `magick`, so it needs
+ImageMagick 7 (version 6 only has `convert`).
+
 ## Rendering
 
 Everything needed is in this repo: the report itself
 ([`Analysis and Assessment of Gateway Process.pdf`](Analysis%20and%20Assessment%20of%20Gateway%20Process.pdf),
-a complete 30-page copy including page 25), the figures cut from it, and the script. It needs Python 3 with
-Pillow and the JetBrainsMono Nerd Font (path set by `FONT` at the top of the script).
+a complete 30-page copy including page 25), the figures cut from it, and the script.
 
 ```sh
 python3 the_gateway_series.py out/                # all 42
@@ -81,7 +96,7 @@ python3 the_gateway_series.py out/ 06b 25 m1      # just some
 
 The pictures are drawn by the script. The only images it reads are in [`figures/`](figures): `head.png`, the
 Exhibit 2 head-in-planes drawing that every piece is built on, and the other exhibits that twelve pieces trace.
-`make_figures.sh` re-cuts them all from the PDF (needs poppler's `pdfimages` and ImageMagick):
+`make_figures.sh` re-cuts them all from the PDF:
 
 ```sh
 ./make_figures.sh                                 # writes ./figures
